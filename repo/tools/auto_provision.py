@@ -739,7 +739,7 @@ def stage4_cloudflare_pages(cfg: dict[str, str], dry_run: bool) -> dict[str, Any
         [
             "npx",
             "--yes",
-            "wrangler",
+            "wrangler@3.99.0",
             "pages",
             "deploy",
             str(SPACE_ROOT),
