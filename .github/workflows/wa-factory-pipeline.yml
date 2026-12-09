@@ -19,6 +19,10 @@ on:
         description: "Kode cerita opsional untuk resume-render"
         required: false
         default: ""
+      topic_hint:
+        description: "Arahan latar/tema opsional untuk kalibrasi"
+        required: false
+        default: ""
 
 env:
   TZ: Asia/Jakarta
@@ -77,5 +81,6 @@ jobs:
             python3 -m engine.dag_runner \
               --mode "${{ github.event.inputs.mode || 'tick' }}" \
               --niche "${{ github.event.inputs.niche || 'auto' }}" \
-              --story-code "${{ github.event.inputs.story_code || '' }}"
+              --story-code "${{ github.event.inputs.story_code || '' }}" \
+              --topic-hint "${{ github.event.inputs.topic_hint || '' }}"
           fi

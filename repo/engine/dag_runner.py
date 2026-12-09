@@ -217,6 +217,28 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
                 }
             clean_slides.append(csl)
         out["slides"] = clean_slides
+
+    # Penegakan deterministik hukum centang monoton WA: semua pesan `me` sebelum balasan `them` terakhir wajib read_status="read"
+    seq_msgs: list[dict[str, Any]] = []
+    if isinstance(out.get("conversation_history"), dict):
+        seq_msgs.extend(out["conversation_history"].get("messages") or [])
+    for sl_item in out.get("slides") or []:
+        seq_msgs.extend(sl_item.get("messages") or [])
+    last_them_idx = -1
+    for idx_m, m_obj in enumerate(seq_msgs):
+        if m_obj.get("sender") == "them":
+            last_them_idx = idx_m
+    for idx_m, m_obj in enumerate(seq_msgs):
+        if m_obj.get("type") in ("date_divider", "missed_call"):
+            m_obj.pop("read_status", None)
+            continue
+        if m_obj.get("sender") == "me":
+            if idx_m < last_them_idx:
+                m_obj["read_status"] = "read"
+            elif m_obj.get("read_status") not in ("read", "delivered"):
+                m_obj["read_status"] = "read"
+        else:
+            m_obj.pop("read_status", None)
     return out
 
 
@@ -400,6 +422,7 @@ class WaContentFactoryDagRunner:
         *,
         niche_override: str | None = None,
         story_code_hint: str | None = None,
+        topic_hint: str | None = None,
         bypass_daily_cap: bool = False,
     ) -> dict[str, Any]:
         t_start = time.time()
@@ -454,7 +477,8 @@ class WaContentFactoryDagRunner:
                 user_prompt=(
                     "[STAGE:RESEARCH_STAGE_1]\n"
                     f"Niche aktif: {effective_niche}\n"
-                    f"Growth Memory: {json.dumps(growth, ensure_ascii=False)}\n"
+                    + (f"Arahan Latar/Tema Khusus Operator (WAJIB diikuti!): {topic_hint}\n" if topic_hint else "")
+                    + f"Growth Memory: {json.dumps(growth, ensure_ascii=False)}\n"
                     f"Topik 30 hari terakhir (hindari duplikat): {json.dumps(recent_topics[:20], ensure_ascii=False)}\n"
                     "Keluarkan JSON {'candidates': [...]} berisi kandidat topik mikrofiksi chat WA Indonesia natural (1-on-1 DM)."
                 ),
@@ -483,7 +507,8 @@ class WaContentFactoryDagRunner:
                     system_prompt=rb_charter,
                     user_prompt=(
                         "[STAGE:RESEARCH_STAGE_2]\n"
-                        f"Kandidat Tahap 1: {json.dumps(rb_s1.parsed_json, ensure_ascii=False)}\n"
+                        + (f"Arahan Latar/Tema Khusus Operator (WAJIB dipilih yang sesuai!): {topic_hint}\n" if topic_hint else "")
+                        + f"Kandidat Tahap 1: {json.dumps(rb_s1.parsed_json, ensure_ascii=False)}\n"
                         f"Kode cerita saran: {suggested_code}\n"
                         f"{brief_feedback}"
                         "Pilih 1 topik 1-on-1 DM terkuat (bukan grup chat!) dan keluarkan JSON {'selected': {'story_code', 'series_code', "
@@ -1399,6 +1424,7 @@ def run_cli(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--niche", default="auto", choices=["auto", "mistis_pov", "drama_detektif"])
     ap.add_argument("--story-code", default="", help="Kode cerita untuk mode resume-render")
+    ap.add_argument("--topic-hint", default="", help="Arahan latar/suasana opsional untuk kalibrasi")
     ap.add_argument("--simulate-revision", action="store_true", help="Simulasikan 1 putaran revisi QC pada dry-run")
     ap.add_argument("--env-file", default=None, help="Path opsional ke berkas .env")
     args = ap.parse_args(argv)
@@ -1459,7 +1485,7 @@ def run_cli(argv: list[str] | None = None) -> int:
         return 0 if out.get("status") == "OK" else 1
 
     if args.mode == "production-once":
-        out = runner.execute_story_dag(niche_override=args.niche, bypass_daily_cap=True)
+        out = runner.execute_story_dag(niche_override=args.niche, topic_hint=(args.topic_hint.strip() or None), bypass_daily_cap=True)
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0 if out.get("status") == "OK" else 1
 
