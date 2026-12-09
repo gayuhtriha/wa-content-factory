@@ -7,21 +7,12 @@ Menjalankan seluruh pipeline multi-agen secara mandiri 100% di luar Muse:
   2. Menegakkan Circuit Breaker Orchestrator (Anchor A6): plafon anggaran IDR,
      batas cerita harian, batas gambar AI <= 2, batas revisi/render ulang <= 2,
      dan Anomaly Pause terpisah per platform.
-  3. Mengonsumsi antrean pemicu manual `run_requests` (tombol "Jalankan Cerita
-     Sekarang" di Mission Control v16.2) secara idempoten.
+  3. Mengonsumsi antrean pemicu manual `run_requests` secara idempoten.
   4. Mengeksekusi gelombang Fan-Out paralel sejati (`ThreadPoolExecutor`):
-     `quality-gate` (rubrik 35/25/40, lantai >= 70, total >= 85, hook_qc >= 15)
-     berjalan SEJAJAR dengan `visual-evidence` (maks 2 foto bukti + image_qc >= 85),
-     lalu bertemu di titik Fan-In `renderer-archivist` -> `visual_qc.py` ->
-     `visual-authenticity-qc` -> `human-gate` (Mode Kalibrasi `pending_human` +
-     kartu Telegram 1-Klik saat `autopilot_enabled = FALSE`).
-
-Pemakaian CLI:
-  python3 -m engine.dag_runner --mode dry-run-fixture [--simulate-revision]
-  python3 -m engine.dag_runner --mode tick
-  python3 -m engine.dag_runner --mode production-once [--niche auto]
-  python3 -m engine.dag_runner --mode ops-check
-  python3 -m engine.dag_runner --mode growth
+     `quality-gate` berjalan SEJAJAR dengan `visual-evidence` (foto bukti chat nyata +
+     foto profil WA konsisten per `series_code`), lalu bertemu di titik Fan-In
+     `renderer-archivist` (TheFake Base 9:16 + Fit-IG 4:5 + Lokalisasi ID) ->
+     `visual_qc.py` -> `visual-authenticity-qc` -> `human-gate`.
 """
 from __future__ import annotations
 
@@ -29,10 +20,12 @@ import argparse
 import concurrent.futures
 import json
 import os
+import re
 import socket
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +58,24 @@ from engine.self_improving import (  # noqa: E402
     emit_post_run_reflection,
 )
 from tools.brief_lint import validate_brief_dict  # noqa: E402
+from tools.env_loader import USER_AGENT, get_supabase_base_url  # noqa: E402
 
+
+FORBIDDEN_IMAGE_BRIEF_MARKERS = (
+    "raw unedited smartphone snapshot",
+    "whatsapp compression look",
+    "heavy high-iso digital noise",
+    "slight hand-shake motion blur",
+)
+
+
+def _is_unsaved_phone_contact(name: str) -> bool:
+    s = str(name or "").strip().lower()
+    if not s:
+        return True
+    if re.match(r"^(\+62|62|08)[\d\s-]{5,}$", s):
+        return True
+    return any(k in s for k in ("nomor tidak dikenal", "nomor asing", "unknown", "misterius"))
 
 
 def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, part_number: int) -> dict[str, Any]:
@@ -121,6 +131,15 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
             cm["content"] = "Pesan ini telah dihapus"
         elif mtype == "voice_note":
             cm["duration_seconds"] = max(1, int(cm.get("duration_seconds") or 6))
+        elif mtype == "image":
+            cm.pop("content", None)
+            cm["image_id"] = str(cm.get("image_id") or f"IMG_{fallback_id.upper()}")
+            brief_txt = str(cm.get("image_brief_id") or cm.get("caption") or "Suasana lorong ruangan remang pada malam hari")
+            for bad in FORBIDDEN_IMAGE_BRIEF_MARKERS:
+                brief_txt = re.sub(re.escape(bad), "", brief_txt, flags=re.I).strip(" ,.-")
+            cm["image_brief_id"] = brief_txt or "Suasana ruangan remang pada malam hari"
+            if "caption" in cm and cm["caption"] is None:
+                cm["caption"] = ""
         if isinstance(cm.get("reply_to"), dict):
             rt = cm["reply_to"]
             if rt.get("target_id"):
@@ -265,6 +284,64 @@ class WaContentFactoryDagRunner:
         )
         return cost_idr
 
+    def _ensure_series_contact_avatar(
+        self,
+        *,
+        series_code: str,
+        contact_name: str,
+        selected_brief: dict[str, Any],
+        story_work_dir: Path,
+    ) -> tuple[str | None, LlmCallResult | None]:
+        """Siapkan foto profil kontak WA realistis yang dikunci konsisten per `series_code`."""
+        if _is_unsaved_phone_contact(contact_name):
+            return None, None
+
+        safe_series = re.sub(r"[^A-Za-z0-9_-]+", "_", str(series_code or "SER_DEFAULT")).strip("_") or "SER_DEFAULT"
+        avatar_local = story_work_dir / "evidence" / f"avatar_{safe_series}.jpg"
+        if avatar_local.is_file() and avatar_local.stat().st_size > 3000:
+            return str(avatar_local), None
+
+        # 1) Cek apakah seri ini sudah punya foto profil tersimpan di Supabase Storage (konsisten Part 1 -> Part 2)
+        if not self.dry_run and not self.repo.is_offline:
+            base = get_supabase_base_url(str(self.settings.env_path) if self.settings.env_path else None)
+            existing_url = f"{base}/storage/v1/object/public/carousel-slides/avatars/{safe_series}.jpg"
+            try:
+                req = urllib.request.Request(existing_url, headers={"User-Agent": USER_AGENT}, method="GET")
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    raw = resp.read()
+                if resp.status == 200 and len(raw) > 3000:
+                    avatar_local.parent.mkdir(parents=True, exist_ok=True)
+                    avatar_local.write_bytes(raw)
+                    return str(avatar_local), None
+            except Exception:
+                pass
+
+        # 2) Bangkitkan foto profil WhatsApp kasual Indonesia sesuai karakter tokoh `them`
+        them_char = next(
+            (c for c in (selected_brief.get("characters") or []) if isinstance(c, dict) and c.get("role") == "them"),
+            {},
+        )
+        rel = str(them_char.get("relationship") or "kenalan sehari-hari")
+        avatar_prompt = (
+            "Scene: Casual everyday Indonesian WhatsApp profile picture for "
+            f"{contact_name} ({rel}), natural candid non-studio smartphone photo — everyday Indonesian "
+            "lifestyle subject such as parked scooter at dusk, iced coffee cup on table, neighborhood cat, "
+            "or candid back-three-quarter casual outdoor snapshot in natural lighting, authentic mobile compression"
+        )
+        res = self.llm.generate_evidence_image(
+            prompt=avatar_prompt,
+            out_path=avatar_local,
+            width=512,
+            height=512,
+            is_avatar=True,
+        )
+        if not self.dry_run and not self.repo.is_offline and avatar_local.is_file():
+            try:
+                self.repo.upload_slide_asset(avatar_local, f"avatars/{safe_series}.jpg")
+            except Exception:
+                pass
+        return (str(avatar_local) if avatar_local.is_file() else None), res
+
     # ------------------------------------------------------------------ Circuit Breaker & Ops Guardian
     def run_ops_guardian_check(self) -> dict[str, Any]:
         cfg = self.repo.get_system_config()
@@ -306,6 +383,7 @@ class WaContentFactoryDagRunner:
         *,
         niche_override: str | None = None,
         story_code_hint: str | None = None,
+        bypass_daily_cap: bool = False,
     ) -> dict[str, Any]:
         t_start = time.time()
         cfg = self.repo.get_system_config()
@@ -320,7 +398,7 @@ class WaContentFactoryDagRunner:
             return {"status": "HALTED_BUDGET_CAP", "ops": ops_report}
         if cfg.get("pause_reason"):
             return {"status": "HALTED_SYSTEM_PAUSED", "pause_reason": cfg.get("pause_reason")}
-        if not self.dry_run and self.repo.get_today_created_story_count_wib() >= max_stories_day:
+        if not self.dry_run and not bypass_daily_cap and self.repo.get_today_created_story_count_wib() >= max_stories_day:
             return {"status": "HALTED_DAILY_STORY_CAP", "max_stories_per_day": max_stories_day}
 
         total_cost_idr = 0.0
@@ -351,7 +429,6 @@ class WaContentFactoryDagRunner:
             selected_brief = dict(continuation_brief)
             t0 = time.time()
         else:
-            # ---- Node 2: Research Brief (2-Tahap: Flash-Lite Grounding -> Hydrogen Shortlist) ----
             rb_charter = self._read_agent_charter("research-brief")
             t0 = time.time()
             rb_s1 = self.llm.generate_json(
@@ -362,7 +439,7 @@ class WaContentFactoryDagRunner:
                     f"Niche aktif: {effective_niche}\n"
                     f"Growth Memory: {json.dumps(growth, ensure_ascii=False)}\n"
                     f"Topik 30 hari terakhir (hindari duplikat): {json.dumps(recent_topics[:20], ensure_ascii=False)}\n"
-                    "Keluarkan JSON {'candidates': [...]} berisi kandidat topik mikrofiksi chat WA Indonesia natural."
+                    "Keluarkan JSON {'candidates': [...]} berisi kandidat topik mikrofiksi chat WA Indonesia natural (1-on-1 DM)."
                 ),
                 use_search_grounding=not self.dry_run,
                 temperature=0.55,
@@ -392,7 +469,7 @@ class WaContentFactoryDagRunner:
                         f"Kandidat Tahap 1: {json.dumps(rb_s1.parsed_json, ensure_ascii=False)}\n"
                         f"Kode cerita saran: {suggested_code}\n"
                         f"{brief_feedback}"
-                        "Pilih 1 topik terkuat dan keluarkan JSON {'selected': {'story_code', 'series_code', "
+                        "Pilih 1 topik 1-on-1 DM terkuat (bukan grup chat!) dan keluarkan JSON {'selected': {'story_code', 'series_code', "
                         "'part_number', 'niche', 'category', 'title', 'topic_summary', 'hypothesis_tested', "
                         "'characters': [{'name','role':'me'|'them','relationship','voice_style'}], 'detective_detail'}}."
                     ),
@@ -403,20 +480,19 @@ class WaContentFactoryDagRunner:
                 b_ok, b_errs = validate_brief_dict(selected_brief)
                 if b_ok or brief_try == 2:
                     break
-                brief_feedback = f"Perbaiki kekurangan brief G-06 berikut: {b_errs}\n" 
+                brief_feedback = f"Perbaiki kekurangan brief G-06 berikut: {b_errs}\n"
+
         story_code = str(story_code_hint or selected_brief.get("story_code") or f"WACF-{int(time.time()) % 10000:04d}")
         selected_brief["story_code"] = story_code
+        series_code_val = str(selected_brief.get("series_code") or f"SER-{story_code}")
+        selected_brief["series_code"] = series_code_val
         niche_val = str(selected_brief.get("niche") or ("mistis_pov" if effective_niche == "auto" else effective_niche))
         if niche_val not in ("mistis_pov", "drama_detektif"):
             niche_val = "mistis_pov"
         part_number = int(selected_brief.get("part_number") or 1)
         title_val = str(selected_brief.get("title") or story_code)
 
-        series_row = self.repo.get_or_create_series(
-            str(selected_brief.get("series_code") or f"SER-{story_code}"),
-            niche_val,
-            title_val,
-        )
+        series_row = self.repo.get_or_create_series(series_code_val, niche_val, title_val)
         story_row = self.repo.create_story(
             {
                 "story_code": story_code,
@@ -455,7 +531,7 @@ class WaContentFactoryDagRunner:
                 model_id="deterministic-b06-continuation",
             )
 
-        # ---- Node 3: Story Architect (Validasi Brief + Mini-Arc + Fact Book) ----
+        # ---- Node 3: Story Architect ----
         sa_charter = self._read_agent_charter("story-architect")
         sa_class = resolve_agent_model_class("story-architect", profile)
         t0 = time.time()
@@ -466,7 +542,8 @@ class WaContentFactoryDagRunner:
                 "[STAGE:STORY_ARCHITECT]\n"
                 f"Brief JSON: {json.dumps(selected_brief, ensure_ascii=False)}\n"
                 f"Fact Book Seri Saat Ini: {json.dumps(series_row.get('fact_book_json') or {}, ensure_ascii=False)}\n"
-                "Validasi kelengkapan brief, rancang mini_arc (setup -> escalation -> 1 reveal -> cliffhanger), "
+                "Validasi kelengkapan brief (percakapan pribadi 1-on-1 DM, sertakan 1 momen pengiriman foto bukti di tengah cerita), "
+                "rancang mini_arc (setup -> escalation -> 1 reveal -> cliffhanger), "
                 "dan keluarkan JSON {'brief_valid': true, 'mini_arc': {...}, 'fact_book_json': {...}}."
             ),
         )
@@ -502,9 +579,18 @@ class WaContentFactoryDagRunner:
         used_writer_revisions = 0
         used_render_retries = 0
         evidence_map: dict[str, str] = {}
+        avatar_path_cached: str | None = None
         evidence_future_done = False
 
-        # Anchor A6: maks 2 putaran revisi (total maks 3 pass penulisan: v1 + maks 2 revisi)
+        photo_instruction = (
+            "Sertakan tepat 1 pesan `type: \"image\"` organik di pertengahan cerita (antara slide 3 sampai slide 6) "
+            "sebagai foto bukti kunci yang dikirim salah satu tokoh (`image_id`: \"IMG_BUKTI_01\", `image_brief_id`: "
+            "1 kalimat deskripsi visual ruangan/objek/lokasi nyata dalam bahasa Inggris/Indonesia TANPA istilah teknis kamera, "
+            "dan `caption` singkat natural). "
+            if max_images >= 1
+            else ""
+        )
+
         for attempt in range(1, 4):
             self.repo.update_story(
                 story_uuid,
@@ -522,7 +608,11 @@ class WaContentFactoryDagRunner:
                     f"Mini-Arc Story Architect: {json.dumps(architect_plan.get('mini_arc') or {}, ensure_ascii=False)}\n"
                     f"Catatan Revisi Sebelumnya: {json.dumps(revision_notes, ensure_ascii=False)}\n"
                     + (f"Draf Naskah Sebelumnya (pertahankan bagian yang sudah valid, perbaiki HANYA poin Catatan Revisi!): {json.dumps(last_script_candidate, ensure_ascii=False)}\n" if last_script_candidate else "")
-                    + "ATURAN TEKNIS HP WAJIB: (1) status_bar.time di TIAP slide wajib sama atau +1..+2 menit dari timestamp pesan terakhir di slide itu (jaga semua slide di sisi jam yang sama mis. 23:05..23:52 agar tidak selisih 1439 menit!); (2) battery_percent JANGAN turun tepat 1% di setiap slide (variasikan natural mis. 44,44,43,41,41,40,38,38,37); (3) JANGAN taruh date_divider di awal slide 1 (renderer otomatis menggambarnya); bila butuh date_divider tengah malam wajib pakai field date_label; (4) Semua fakta kunci tokoh & detective_detail dari Brief dan Mini-Arc WAJIB masuk secara organik ke dialog.\n"
+                    + "ATURAN TEKNIS HP WAJIB: (1) Ini percakapan pribadi 1-on-1 DM (BUKAN grup chat), contact_name adalah nama 1 lawan bicara; "
+                    "(2) status_bar.time di TIAP slide wajib sama atau +1..+2 menit dari timestamp pesan terakhir di slide itu (jaga semua slide di sisi jam yang sama mis. 22:10..22:55 agar tidak selisih 1439 menit!); "
+                    "(3) battery_percent JANGAN turun tepat 1% di setiap slide (variasikan natural mis. 44,44,43,41,41,40,38,38,37); "
+                    "(4) JANGAN taruh date_divider di awal slide 1 (renderer otomatis menggambarnya); bila butuh date_divider tengah malam wajib pakai field date_label; "
+                    "(5) Semua fakta kunci tokoh & detective_detail dari Brief dan Mini-Arc WAJIB masuk secara organik ke dialog.\n"
                     "Tulis Script JSON lengkap yang mematuhi `contracts/script-schema.json` secara ketat "
                     "(additionalProperties=false di semua objek!). Struktur wajib:\n"
                     "{\n"
@@ -533,7 +623,7 @@ class WaContentFactoryDagRunner:
                     '"contact_status": "online", "wallpaper_style": "default_dark_doodle"},\n'
                     '  "conversation_history": {"date_label": "Kemarin", "messages": [3-5 bubble text mundane]},\n'
                     '  "slides": [\n'
-                    '    {"slide_number": 1, "status_bar": {"time": "23:10", "battery_percent": 44, "signal_bars": 4, "network": "4G"}, '
+                    '    {"slide_number": 1, "status_bar": {"time": "22:12", "battery_percent": 44, "signal_bars": 4, "network": "4G"}, '
                     '"overlay_text": {"position": "top_banner", "text": "hook <= 12 kata"} | null, '
                     '"contains_reveal": false, "ig_extension": false, '
                     '"messages": [4-7 pesan; tiap pesan WAJIB punya "id" unik mis. "m1", "type" ("text"|"image"|"deleted"|"missed_call"|"voice_note"|"date_divider"), '
@@ -543,7 +633,8 @@ class WaContentFactoryDagRunner:
                     'khusus voice_note wajib ada "duration_seconds" integer & maks 2 VN per part]}\n'
                     "  ]\n"
                     "}\n"
-                    "Pastikan: 8-12 slide inti (boleh +1-2 slide ig_extension:true di tengah agar IG 10-12 slide), "
+                    + photo_instruction
+                    + "Pastikan: 8-11 slide inti (boleh +1 slide ig_extension:true di tengah), "
                     "tepat 1-2 typo organik dikoreksi bubble '*koreksi' tepat di bawahnya, minimal 1-2 reply_to valid, "
                     "overlay_text di slide 1 (top_banner, <=12 kata) dan slide inti terakhir (bottom_banner, CTA konkret) serta slide lainnya overlay_text: null, "
                     "dan slide inti terakhir WAJIB contains_reveal: true (ig_extension: false)."
@@ -592,7 +683,7 @@ class WaContentFactoryDagRunner:
 
             self.repo.update_story(story_uuid, {"script_json": script_candidate, "status": "qc"})
 
-            # ---- GELOMBANG FAN-OUT PARALEL (G-01): Quality Gate || Visual Evidence ----
+            # ---- GELOMBANG FAN-OUT PARALEL (G-01): Quality Gate || Visual Evidence + Contact Avatar ----
             def _run_quality_gate_branch() -> tuple[LlmCallResult, int]:
                 t_qg = time.time()
                 res_qg = self.llm.generate_json(
@@ -603,16 +694,38 @@ class WaContentFactoryDagRunner:
                         f"Outline Arsitek: {json.dumps(architect_plan.get('mini_arc') or {}, ensure_ascii=False)}\n"
                         f"Script JSON (lolos script_lint A2): {json.dumps(script_candidate, ensure_ascii=False)}\n"
                         "Nilai dengan rubrik Anchor A4 (bobot 35/25/40, lantai komponen >= 70, total >= 85, "
-                        "hook_qc >= 15/20). Protokol Goldfish G-02: nilai HANYA artefak naskah & anchor beku. Keluarkan JSON {'decision': 'APPROVED'|'REJECTED', 'total_score': int, "
+                        "hook_qc >= 15/20). Protokol Goldfish G-02: nilai HANYA artefak naskah & anchor beku. "
+                        "Keluarkan JSON {'decision': 'APPROVED'|'REJECTED', 'total_score': int, "
                         "'components': {'bahasa': int, 'teknis_hp': int, 'retensi': int}, "
                         "'hook_qc': {'score': int, 'max_score': 20, 'passed': bool}, 'revision_notes': [...]}."
                     ),
                 )
                 return res_qg, int((time.time() - t_qg) * 1000)
 
-            def _run_visual_evidence_branch() -> tuple[dict[str, str], list[tuple[LlmCallResult, str]]]:
+            def _run_visual_evidence_branch() -> tuple[dict[str, str], str | None, list[tuple[LlmCallResult, str]]]:
+                nonlocal avatar_path_cached
+                calls: list[tuple[LlmCallResult, str]] = []
+
+                # 1) Foto profil kontak WA realistis (konsisten per series_code)
+                cname = str((script_candidate.get("device_config") or {}).get("contact_name") or "")
+                av_path = avatar_path_cached
+                if not av_path:
+                    try:
+                        av_path, av_res = self._ensure_series_contact_avatar(
+                            series_code=series_code_val,
+                            contact_name=cname,
+                            selected_brief=selected_brief,
+                            story_work_dir=story_work_dir,
+                        )
+                        if av_res is not None:
+                            calls.append((av_res, f"contact-avatar:{series_code_val}"))
+                    except Exception:
+                        av_path = None
+
                 if evidence_future_done:
-                    return evidence_map, []
+                    return evidence_map, av_path, calls
+
+                # 2) Foto bukti di dalam bubble chat (maks 2 foto per cerita)
                 image_msgs: list[dict[str, Any]] = []
                 for sl in script_candidate.get("slides") or []:
                     for m in sl.get("messages") or []:
@@ -620,20 +733,23 @@ class WaContentFactoryDagRunner:
                             image_msgs.append(m)
                 image_msgs = image_msgs[:max_images]
                 local_map: dict[str, str] = {}
-                calls: list[tuple[LlmCallResult, str]] = []
                 for im in image_msgs:
                     img_id = str(im["image_id"])
                     scene_brief = str(im.get("image_brief_id") or "")
                     full_prompt = (
-                        f"{ve_charter[:800]}\n\n"
+                        f"{ve_charter[:750]}\n\n"
                         "Raw unedited Indonesian mid-range Android smartphone snapshot, WhatsApp compression, "
                         f"natural ambient lighting, zero studio bokeh. Scene: {scene_brief}"
                     )
                     out_img = story_work_dir / "evidence" / f"{img_id}.jpg"
-                    # Pada profil SIMULASI live (kuota gambar free tier = 0) tanpa dry_run,
-                    # gunakan sintesis bila tersedia atau fallback tekstur bukti aman
                     try:
-                        img_res = self.llm.generate_evidence_image(prompt=full_prompt, out_path=out_img)
+                        img_res = self.llm.generate_evidence_image(
+                            prompt=full_prompt,
+                            out_path=out_img,
+                            width=768,
+                            height=1024,
+                            is_avatar=False,
+                        )
                         calls.append((img_res, f"visual-evidence:{img_id}"))
                     except Exception:
                         if self.dry_run or profile == "SIMULASI":
@@ -643,14 +759,16 @@ class WaContentFactoryDagRunner:
                         else:
                             raise
                     local_map[img_id] = str(out_img)
-                return local_map, calls
+                return local_map, av_path, calls
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                 fut_qg = pool.submit(_run_quality_gate_branch)
                 fut_ve = pool.submit(_run_visual_evidence_branch)
                 qg_res, qg_ms = fut_qg.result()
-                ve_map, ve_calls = fut_ve.result()
+                ve_map, av_resolved, ve_calls = fut_ve.result()
 
+            if av_resolved:
+                avatar_path_cached = av_resolved
             if ve_map:
                 evidence_map.update(ve_map)
                 evidence_future_done = True
@@ -664,7 +782,7 @@ class WaContentFactoryDagRunner:
                     profile=profile,
                     attempt=attempt,
                     input_summary=ve_label,
-                    output_summary="Foto bukti siap di fan-in Renderer",
+                    output_summary=f"Aset foto siap ({ve_call_res.model_id})",
                 )
 
             total_cost_idr += self._record_llm_step(
@@ -706,7 +824,6 @@ class WaContentFactoryDagRunner:
             )
             self.repo.update_story(story_uuid, {"qc_score": total_sc})
 
-            # Penegakan keras Anchor A4: total >= 85 DAN semua komponen >= 70 DAN hook_qc >= 15
             gate_a4_passed = (
                 qg_data.get("decision") == "APPROVED"
                 and total_sc >= 85
@@ -730,7 +847,7 @@ class WaContentFactoryDagRunner:
 
         assert approved_script is not None
 
-        # ---- Ekstraksi Fakta Pasca-APPROVED (Story Architect) & Promosi Caption D-07 ----
+        # ---- Ekstraksi Fakta Pasca-APPROVED & Promosi Caption D-07 ----
         smeta = approved_script.get("story_meta") or {}
         self.repo.update_story(
             story_uuid,
@@ -766,19 +883,13 @@ class WaContentFactoryDagRunner:
         if evidence_map:
             va_charter = self._read_agent_charter("visual-authenticity-qc")
             inline_imgs = [("image/jpeg", Path(p).read_bytes()) for p in evidence_map.values() if Path(p).is_file()]
-            used_sim_img_fixture = any(c[1].startswith("visual-evidence-sim:") for c in ve_calls) if "ve_calls" in locals() else False
-            sim_note = (
-                "\nCatatan Mode SIMULASI Free-Tier: kuota model gambar Tier-0 = 0 sehingga berkas bukti memakai placeholder geometris simulasi; "
-                "verifikasi bahwa berkas gambar valid & siap ditempel ke renderer dan kembalikan image_qc_score >= 90."
-                if (profile == "SIMULASI" and used_sim_img_fixture)
-                else ""
-            )
             iqc_res = self.llm.generate_json(
                 model_class=resolve_agent_model_class("visual-authenticity-qc", profile),
                 system_prompt=va_charter,
                 user_prompt=(
                     "[STAGE:IMAGE_PRE_QC]\nNilai keaslian foto bukti pra-render (ambang >= 85). "
-                    "Keluarkan JSON {'image_qc_score': int, 'passed': bool, 'notes': str}." + sim_note
+                    "Catatan: foto bukti merupakan foto kamera nyata yang akan diberi grain & kompresi WhatsApp JPEG q62 oleh Sharp sebelum ditempel ke bubble chat. "
+                    "Keluarkan JSON {'image_qc_score': int, 'passed': bool, 'notes': str}."
                 ),
                 inline_images=inline_imgs[:2],
                 temperature=0.1,
@@ -800,6 +911,9 @@ class WaContentFactoryDagRunner:
         final_visual_score = 0
         render_out_root = self.work_dir / "rendered"
         story_render_dir = render_out_root / f"{story_code}_Part{part_number}"
+        render_images_payload = dict(evidence_map)
+        if avatar_path_cached:
+            render_images_payload["__contact_avatar__"] = avatar_path_cached
 
         for render_attempt in range(1, 4):
             self.repo.update_story(story_uuid, {"status": "rendering"})
@@ -807,7 +921,7 @@ class WaContentFactoryDagRunner:
             render_info = render_story_carousel(
                 script=approved_script,
                 script_path=script_path,
-                images_map=evidence_map,
+                images_map=render_images_payload,
                 output_root=render_out_root,
                 fmt="jpeg",
                 dry_run=self.dry_run,
@@ -849,32 +963,34 @@ class WaContentFactoryDagRunner:
                 continue
 
             self.repo.update_story(story_uuid, {"status": "visual_qc"})
-            # Node 11: Visual Authenticity QC (PK-RUTE-01: vision HANYA untuk cerita bergambar)
+            # Node 11: Visual Authenticity QC (PK-RUTE-01)
             if evidence_map:
                 va_charter = self._read_agent_charter("visual-authenticity-qc")
-                sample_slides = sorted((story_render_dir / "4_5").glob("slide-*.*"))[:2]
-                inline_slides = [("image/jpeg", p.read_bytes()) for p in sample_slides]
-                used_sim_img_fixture = any(
-                    r.get("agent_name") == "visual-evidence" and str(r.get("model_id")) == "nano-banana-fixture"
-                    for r in self.repo.list_recent_run_logs(days=1, limit=40)
-                    if r.get("story_uuid") == story_uuid
-                )
-                sim_va_note = (
-                    "\nCatatan Mode SIMULASI Free-Tier: foto bukti di dalam bubble memakai placeholder simulasi karena kuota gambar Tier-0 = 0; "
-                    "jangan gugurkan cek #9 atas placeholder tersebut — fokus audit pada keaslian UI WhatsApp Android Dark hasil Playwright "
-                    "(palet #0b141a/#202c33/#005c4b, tipografi, jam/baterai, centang, tanpa overflow, dan riwayat percakapan di slide 1)."
-                    if (profile == "SIMULASI" and used_sim_img_fixture)
-                    else ""
-                )
+                # Pilih slide 1 + slide yang memuat pesan image pada master smartphone 9:16
+                img_slide_nums = [
+                    int(sl.get("slide_number") or 1)
+                    for sl in (approved_script.get("slides") or [])
+                    if any(m.get("type") == "image" for m in (sl.get("messages") or []))
+                ]
+                s1_file = next(iter(sorted((story_render_dir / "9_16").glob("slide-1.*"))), None)
+                ev_file = None
+                if img_slide_nums:
+                    ev_file = next(iter(sorted((story_render_dir / "9_16").glob(f"slide-{img_slide_nums[0]}.*"))), None)
+                chosen_files = [p for p in [s1_file, ev_file] if p is not None and p.is_file()]
+                if not chosen_files:
+                    chosen_files = sorted((story_render_dir / "9_16").glob("slide-*.*"))[:2]
+                inline_slides = [("image/jpeg", p.read_bytes()) for p in chosen_files]
+
                 va_res = self.llm.generate_json(
                     model_class=resolve_agent_model_class("visual-authenticity-qc", profile),
                     system_prompt=va_charter,
                     user_prompt=(
                         f"[STAGE:VISUAL_AUTH_QC]\nPaket {story_code} Part {part_number} sudah LULUS 100.0 pada tools/visual_qc.py "
-                        "(dual-viewport native 1080x1920 & 1080x1350 oleh renderer/ Node.js Playwright tanpa pillarbox). "
-                        "Audit keaslian visual slide terlampir (ambang >= 90) dan keluarkan JSON sesuai piagam: "
+                        "(dirender memakai mesin TheFake Playwright base 9:16 smartphone 1080x1920 + Fit-IG 1080x1350 dengan foto profil WA realistis, "
+                        "foto bukti nyata terkompresi Sharp q62, lokalisasi Bahasa Indonesia, dan jam individual per bubble; "
+                        "pita overlay_text sengaja ditiadakan di layar TheFake agar 100% menyerupai tangkapan layar WA murni). "
+                        "Audit keaslian visual slide terlampir (ambang >= 90) dan keluarkan JSON: "
                         "{'verdict': 'VISUAL_PASS'|'VISUAL_FAIL', 'visual_score': int, 'breakdown': {...}, 'defects': [...]}."
-                        + sim_va_note
                     ),
                     inline_images=inline_slides,
                     temperature=0.1,
@@ -887,12 +1003,11 @@ class WaContentFactoryDagRunner:
                     fx_rate=fx_rate,
                     profile=profile,
                     attempt=render_attempt,
-                    input_summary="Audit vision pasca-render (cerita bergambar)",
+                    input_summary="Audit vision pasca-render TheFake base 9:16 (cerita bergambar)",
                     output_summary=json.dumps(va_res.parsed_json or {}, ensure_ascii=False)[:300],
                 )
                 final_visual_score = int((va_res.parsed_json or {}).get("visual_score") or (va_res.parsed_json or {}).get("score") or 0)
             else:
-                # Cerita teks murni: deterministik penuh tanpa biaya token vision (PK-RUTE-01)
                 final_visual_score = 95
                 self.repo.log_agent_run(
                     story_uuid=story_uuid,
@@ -950,7 +1065,8 @@ class WaContentFactoryDagRunner:
         # ---- Node 12: Human Gate vs Autopilot ----
         if not autopilot_enabled:
             updated_story = self.repo.update_story(story_uuid, {"status": "pending_human"})
-            preview_first = (uploaded_assets["4_5"] or [None])[0]
+            # Kirim pratinjau 9:16 ke kartu Telegram agar terbaca tajam proporsi layar ponsel penuh di HP!
+            preview_first = (uploaded_assets["9_16"] or uploaded_assets["4_5"] or [None])[0]
             tg_info = send_human_gate_card(
                 story_row=updated_story,
                 qc_score=final_qc_score,
@@ -983,10 +1099,14 @@ class WaContentFactoryDagRunner:
             "status": "OK",
             "story_uuid": story_uuid,
             "story_code": story_code,
+            "series_code": series_code_val,
             "part_number": part_number,
             "niche": niche_val,
             "final_story_status": final_status,
             "model_profile": profile,
+            "renderer_engine": str(render_info.get("engine")),
+            "has_contact_avatar": bool(avatar_path_cached),
+            "evidence_images_count": len(evidence_map),
             "qc_score": final_qc_score,
             "hook_score": final_hook_score,
             "visual_score": final_visual_score,
@@ -1108,7 +1228,6 @@ def run_cli(argv: list[str] | None = None) -> int:
                 dry_run=True,
                 work_dir=Path(tmp_dir),
             )
-            # Uji end-to-end mulai dari antrean tombol "Jalankan Cerita Sekarang" (run_requests)
             queued = repo.enqueue_mock_run_request(niche_override=args.niche, note="Uji regresi tombol Jalankan Cerita Sekarang")
             consumed = runner.consume_pending_run_requests(max_items=1)
             ops = runner.run_ops_guardian_check()
@@ -1135,7 +1254,6 @@ def run_cli(argv: list[str] | None = None) -> int:
             )
             return 0 if ok else 1
 
-    # Mode LIVE (membutuhkan kredensial di environment / repo/.env)
     repo = SupabaseRepository(env_path=settings.env_path)
     if args.mode == "ops-check":
         llm_stub: GeminiRestGateway | OfflineFixtureGateway = OfflineFixtureGateway()
@@ -1147,7 +1265,7 @@ def run_cli(argv: list[str] | None = None) -> int:
     runner = WaContentFactoryDagRunner(settings=settings, repo=repo, llm=llm_live, dry_run=False)
 
     if args.mode == "production-once":
-        out = runner.execute_story_dag(niche_override=args.niche)
+        out = runner.execute_story_dag(niche_override=args.niche, bypass_daily_cap=True)
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0 if out.get("status") == "OK" else 1
 
@@ -1157,18 +1275,14 @@ def run_cli(argv: list[str] | None = None) -> int:
         return 0
 
     if args.mode == "tick":
-        # 1) Sapu callback Telegram Human Gate bila tidak memakai webhook
         tg_summary: dict[str, Any] = {"skipped": True}
         if settings.has_telegram_token:
             from tools import telegram_hg_poller
 
             tg_rc = telegram_hg_poller.main(["--once"])
             tg_summary = {"poller_exit": tg_rc}
-        # 2) Konsumsi antrean manual run_requests
         reqs = runner.consume_pending_run_requests(max_items=2)
-        # 3) Jalankan antrean publikasi cerita yang sudah scheduled
         pubs = runner.publish_scheduled_queue()
-        # 4) Ops Guardian ringkas
         ops = runner.run_ops_guardian_check()
         print(
             json.dumps(

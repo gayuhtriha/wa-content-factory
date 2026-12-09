@@ -4,13 +4,22 @@
  * thefake_render.js — Penggerak Headless Playwright ke Editor Web TheFake
  * (https://www.thefake.design/app?platform=whatsapp&mode=chat&panel=editor)
  *
- * Menangkap store Zustand utama (`useChatStore`) secara deterministik saat boot lewat
- * `context.addInitScript` (intersepsi `Object.assign(hook, storeApi)` khas Zustand),
- * menyuntikkan Android/iOS Dark/Light Mode + riwayat percakapan + pesan per slide +
- * foto bukti berfilter Sharp anti-AI, lalu memanggil pengekspor PNG native TheFake
- * (`onExportScreenshot`) pada dua rasio native:
- *   - 9_16 : chatShareFormat = "short_video" (1080x1920 native)
- *   - 4_5  : chatShareFormat = "post"        (1080x1350 native)
+ * Arsitektur v16.3.2 (Base 9:16 Smartphone-Proportional + Avatar WA Asli + Lokalisasi ID):
+ *   1. Seluruh slide dirender pada proporsi ponsel 9:16 asli (`chatShareFormat = "short_video"`,
+ *      lebar 405px CSS -> 1215x2160 native -> 1080x1920) agar ukuran huruf, header, avatar,
+ *      voice note, dan jarak bubble 100% proporsional smartphone nyata (bebas efek melar tablet).
+ *   2. Set `4_5` (1080x1350 untuk Instagram/Threads) diturunkan deterministik dari master 9:16:
+ *      - `pillar_black` (default, gaya tombol Fit Instagram): layar 9:16 utuh 760x1350 di tengah
+ *        dengan bingkai hitam simetris 160px di kiri & kanan.
+ *      - `pillar_blur` (opsional): layar 9:16 utuh 760x1350 + ambient blur gelap WA di kiri-kanan.
+ *      - `ig_crop` (opsional): potongan alami 1080x1350 dari master 1080x1920 tanpa bar bawah palsu.
+ *   3. Foto profil kontak (`images.__contact_avatar__`) diinjeksi sebagai JPEG base64 ke `header.avatar`
+ *      sekaligus avatar voice note; bila kontak nomor asing (+62/08) atau tanpa foto, memakai ikon
+ *      siluet abu-abu asli WhatsApp Dark Mode (bukan bulatan huruf inisial generator!).
+ *   4. Sebelum `onExportScreenshot()`, DOM `.preview-render-scope` ditambal deterministik:
+ *      - Jam status bar atas dikunci ke `slide.status_bar.time`
+ *      - Jam tiap bubble dikunci satu per satu ke `m.timestamp` asli di `script.json`
+ *      - Teks sistem Inggris diterjemahkan ke WhatsApp Android Bahasa Indonesia asli.
  */
 
 const fs = require('fs');
@@ -24,11 +33,6 @@ const THEFAKE_EDITOR_URL = 'https://www.thefake.design/app?platform=whatsapp&mod
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const MIN_FILE_BYTES = 51200;
 const EVIDENCE_JPEG_QUALITY = 62;
-
-const SIZES = [
-  { key: '9_16', folder: '9_16', shareFormat: 'short_video', width: 1080, height: 1920 },
-  { key: '4_5', folder: '4_5', shareFormat: 'post', width: 1080, height: 1350 },
-];
 
 function sanitizeCode(value, fallback) {
   const cleaned = String(value == null ? '' : value).replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
@@ -61,6 +65,67 @@ async function resolveEvidenceBuffer(value) {
     }
   }
   return null;
+}
+
+/**
+ * Bangun ikon profil default WhatsApp Android Dark Mode asli (lingkaran abu-abu kebiruan #627884
+ * dengan siluet kepala & bahu halus #cfd8dc — BUKAN huruf inisial berwarna).
+ */
+async function makeWhatsAppDefaultSilhouetteDataUri() {
+  const svg =
+    "<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 256 256'>" +
+    "<rect width='256' height='256' fill='#627884'/>" +
+    "<circle cx='128' cy='98' r='44' fill='#cfd8dc'/>" +
+    "<path d='M44 238 C44 178, 84 156, 128 156 C172 156, 212 178, 212 238 Z' fill='#cfd8dc'/>" +
+    '</svg>';
+  const jpg = await sharp(Buffer.from(svg)).jpeg({ quality: 86 }).toBuffer();
+  return 'data:image/jpeg;base64,' + jpg.toString('base64');
+}
+
+function isUnsavedStrangerContact(contactName) {
+  const s = String(contactName || '').trim().toLowerCase();
+  if (!s) return true;
+  if (/^(\+62|62|08)[\d\s-]{5,}$/.test(s)) return true;
+  if (s.includes('nomor tidak dikenal') || s.includes('nomor asing') || s.includes('unknown')) return true;
+  return false;
+}
+
+async function prepareAvatarDataUris(script, images) {
+  const defaultSilhouette = await makeWhatsAppDefaultSilhouetteDataUri();
+  const dev = (script && script.device_config) || {};
+  const contactName = String(dev.contact_name || '');
+  const imageMap = images || {};
+
+  if (isUnsavedStrangerContact(contactName)) {
+    return { contactAvatar: defaultSilhouette, myAvatar: defaultSilhouette, mode: 'wa-default-silhouette-stranger' };
+  }
+
+  const rawAvatar = await resolveEvidenceBuffer(imageMap.__contact_avatar__ || imageMap.contact_avatar);
+  if (!rawAvatar) {
+    return { contactAvatar: defaultSilhouette, myAvatar: defaultSilhouette, mode: 'wa-default-silhouette' };
+  }
+
+  try {
+    const cropped = await sharp(rawAvatar)
+      .rotate()
+      .resize({ width: 256, height: 256, fit: 'cover', position: 'attention' })
+      .png()
+      .toBuffer();
+    const grain = await sharp(makeNoiseRaw(256, 256, 12), {
+      raw: { width: 256, height: 256, channels: 4 },
+    }).png().toBuffer();
+    const jpg = await sharp(cropped)
+      .composite([{ input: grain, blend: 'over' }])
+      .jpeg({ quality: 74, chromaSubsampling: '4:2:0' })
+      .toBuffer();
+    return {
+      contactAvatar: 'data:image/jpeg;base64,' + jpg.toString('base64'),
+      myAvatar: defaultSilhouette,
+      mode: 'custom-photo-avatar',
+    };
+  } catch (_) {
+    return { contactAvatar: defaultSilhouette, myAvatar: defaultSilhouette, mode: 'wa-default-silhouette-fallback' };
+  }
 }
 
 async function makeRealisticRoomEvidenceBuffer() {
@@ -130,7 +195,7 @@ async function prepareEvidenceDataUris(script, images, allowPlaceholders) {
   return dataUris;
 }
 
-function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
+function buildTheFakeSlideState(script, slide, evidenceUris, avatars) {
   const meta = (script && script.story_meta) || {};
   const dev = (script && script.device_config) || {};
   const sb = (slide && slide.status_bar) || {};
@@ -149,9 +214,8 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
   const rawSeq = [];
   if (Number(slide.slide_number) === 1 && convType !== 'first_contact' && history && Array.isArray(history.messages) && history.messages.length > 0) {
     rawSeq.push({ type: 'date_divider', date_label: history.date_label || 'Kemarin' });
-    // Pada 4:5 (1080x1350) ruang vertikal lebih ringkas, tampilkan 2-3 bubble ekor riwayat agar seluruh pesan utama muat utuh
-    const histLimit = shareFormat === 'post' ? 2 : 3;
-    const tailHist = history.messages.slice(-histLimit);
+    // Karena semua slide kini memakai base 9:16 (tinggi 1920px penuh), 3 bubble ekor riwayat selalu muat utuh!
+    const tailHist = history.messages.slice(-3);
     for (const hm of tailHist) rawSeq.push(hm);
     rawSeq.push({ type: 'date_divider', date_label: 'Hari ini' });
   }
@@ -159,6 +223,9 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
 
   let nextId = 1;
   const tfMessages = [];
+  const expectedBubbleTimes = [];
+  const deletedSenders = [];
+
   for (const m of rawSeq) {
     const id = nextId++;
     const mtype = String(m.type || 'text');
@@ -178,6 +245,8 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
     const isSender = m.sender === 'me';
     const status = isSender ? (m.read_status || 'read') : 'read';
     const time = String(m.timestamp || sb.time || '23:10');
+    expectedBubbleTimes.push(time);
+
     let replyTo;
     if (m.reply_to && m.reply_to.target_id) {
       const target = byId.get(m.reply_to.target_id);
@@ -191,6 +260,8 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
       isSender,
       status,
       time,
+      timestamp: time,
+      customTime: time,
       timeEdited: true,
       ...(replyTo ? { replyTo } : {}),
     };
@@ -208,9 +279,11 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
         ...base,
         type: 'audio',
         duration: dur,
+        avatar: isSender ? avatars.myAvatar : avatars.contactAvatar,
         text: '',
       });
     } else if (mtype === 'deleted') {
+      deletedSenders.push(isSender);
       tfMessages.push({
         ...base,
         type: 'deleted',
@@ -224,6 +297,8 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
         callStatus: isSender ? 'no_answer' : 'missed',
         isSender,
         time,
+        timestamp: time,
+        customTime: time,
         timeEdited: true,
         status: 'none',
       });
@@ -240,17 +315,22 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
   const batt5 = Math.max(5, Math.min(100, Math.round(rawBatt / 5) * 5));
   const sigBars = Number(sb.signal_bars != null ? sb.signal_bars : 4);
   const netPower = Math.max(25, Math.min(100, Math.round((sigBars / 4) * 100)));
-  const firstMsgWithTime = tfMessages.find((x) => x.time) || { time: sb.time || '23:05' };
+  const statusBarClock = String(sb.time || '23:15');
 
   return {
     os: String(dev.os || 'android').toLowerCase() === 'ios' ? 'ios' : 'android',
     darkMode: String(dev.theme || 'dark').toLowerCase() !== 'light',
-    shareFormat,
+    shareFormat: 'short_video', // Base 9:16 Smartphone-Proportional tunggal (405x720 CSS -> 1215x2160)
+    statusBarClock,
+    expectedBubbleTimes,
+    deletedSenders,
+    contactAvatar: avatars.contactAvatar,
+    myAvatar: avatars.myAvatar,
     header: {
       name: contactName,
       status: String(dev.contact_status || 'online'),
-      avatar: '',
-      time: String(sb.time || '23:15'),
+      avatar: avatars.contactAvatar,
+      time: statusBarClock,
       isVerified: false,
     },
     settingsPatch: {
@@ -267,11 +347,10 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
       showMessageTimes: true,
       conversationBodyOnly: false,
       displayKeyboard: false,
-      hasCustomConversationStart: true,
+      hasCustomConversationStart: false,
       autoStepTimes: false,
-      conversationStart: '2026-12-09T' + String(firstMsgWithTime.time || '23:05'),
-      replyTimingPreset: 'instant',
-      conversationSpeed: 2,
+      senderAvatar: avatars.myAvatar,
+      userAvatar: avatars.myAvatar,
     },
     messages: tfMessages,
   };
@@ -300,7 +379,7 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
     if (typeof st.setOs === 'function') st.setOs(payload.os);
     if (typeof st.setDeviceType === 'function') st.setDeviceType('mobile');
     if (typeof st.setShowMockup === 'function') st.setShowMockup(false);
-    if (typeof st.setChatShareFormat === 'function') st.setChatShareFormat(payload.shareFormat);
+    if (typeof st.setChatShareFormat === 'function') st.setChatShareFormat('short_video');
     if (typeof st.setIsGroupChat === 'function') st.setIsGroupChat(false, []);
     st.setHeader(payload.header);
     st.setSettings((prev) => ({ ...(prev || {}), ...payload.settingsPatch }));
@@ -311,7 +390,7 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
     if (typeof st2.setIsAnimating === 'function') st2.setIsAnimating(false);
     if (typeof st2.setIsTyping === 'function') st2.setIsTyping(false);
 
-    // Juga sinkronkan prop onShareFormatChange di ExportModal bila tersedia agar targetDimensions ikut berubah
+    // Pastikan ExportModal memakai dimensi 9:16 (`short_video`)
     try {
       const seen = new Set();
       const queue = [];
@@ -326,7 +405,7 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
         seen.add(fib);
         const mp = fib.memoizedProps;
         if (mp && typeof mp.onShareFormatChange === 'function') {
-          mp.onShareFormatChange(payload.shareFormat);
+          mp.onShareFormatChange('short_video');
           break;
         }
         if (fib.return && !seen.has(fib.return)) queue.push(fib.return);
@@ -350,12 +429,145 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
     throw new Error(`Zustand store API tidak tertangkap: ${JSON.stringify(res)}`);
   }
 
-  // Tunggu React + Remotion merender frame terbaru (dan memuat data URI foto bukti bila ada)
-  await page.waitForTimeout(750);
-  return res;
+  // Tunggu React merender frame terbaru & semua data-URI gambar termuat penuh
+  await page.waitForTimeout(700);
+
+  // Patch DOM deterministik sebelum onExportScreenshot:
+  // 1) Bahasa Indonesia untuk seluruh teks sistem WhatsApp
+  // 2) Jam status bar atas = slide.status_bar.time
+  // 3) Jam masing-masing bubble = m.timestamp asli sesuai urutan visual
+  // 4) Ganti bulatan inisial huruf di voice note ('U' dsb.) menjadi foto profil asli / siluet WA
+  const patchStats = await page.evaluate((payload) => {
+    const scope = document.querySelector('.preview-render-scope');
+    if (!scope) return { patched: false };
+    const sRect = scope.getBoundingClientRect();
+
+    let deletedIdx = 0;
+    const exactTranslations = new Map([
+      ['Message', 'Ketik pesan'],
+      ['Type a message', 'Ketik pesan'],
+      ['Type a message...', 'Ketik pesan'],
+      ['Missed voice call', 'Panggilan suara tak terjawab'],
+      ['Missed video call', 'Panggilan video tak terjawab'],
+      ['Voice call', 'Panggilan suara'],
+      ['Video call', 'Panggilan video'],
+      ['No answer', 'Tak terjawab'],
+      ['Unanswered', 'Tak terjawab'],
+      ['Declined', 'Ditolak'],
+      ['Tap to call back', 'Ketuk untuk menelepon kembali'],
+      ['Online', 'online'],
+      ['Today', 'Hari ini'],
+      ['Yesterday', 'Kemarin'],
+    ]);
+
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null);
+    const textNodes = [];
+    let cur;
+    while ((cur = walker.nextNode())) textNodes.push(cur);
+
+    let translatedCount = 0;
+    for (const tn of textNodes) {
+      const raw = tn.nodeValue || '';
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (trimmed === 'This message was deleted' || trimmed === 'You deleted this message') {
+        const isMe = Boolean((payload.deletedSenders || [])[deletedIdx]);
+        deletedIdx += 1;
+        tn.nodeValue = raw.replace(trimmed, isMe ? 'Anda menghapus pesan ini' : 'Pesan ini telah dihapus');
+        translatedCount += 1;
+        continue;
+      }
+      if (exactTranslations.has(trimmed)) {
+        tn.nodeValue = raw.replace(trimmed, exactTranslations.get(trimmed));
+        translatedCount += 1;
+      }
+    }
+
+    // Juga cek input/textarea placeholder bila ada
+    for (const inp of Array.from(scope.querySelectorAll('input[placeholder], textarea[placeholder]'))) {
+      const ph = (inp.getAttribute('placeholder') || '').trim();
+      if (ph === 'Message' || ph.startsWith('Type a message')) {
+        inp.setAttribute('placeholder', 'Ketik pesan');
+        translatedCount += 1;
+      }
+    }
+
+    // Kumpulkan text node berbentuk jam 2-digit HH:MM (mis. "17:13", "23:36") —
+    // durasi voice note berformat 1-digit menit ("0:07", "1:12") otomatis terlewati!
+    const clockNodes = [];
+    for (const tn of textNodes) {
+      const trimmed = (tn.nodeValue || '').trim();
+      if (!/^\d{2}:\d{2}$/.test(trimmed)) continue;
+      const parent = tn.parentElement;
+      if (!parent) continue;
+      const r = parent.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      clockNodes.push({ tn, top: r.top - sRect.top, left: r.left - sRect.left });
+    }
+    clockNodes.sort((a, b) => (Math.abs(a.top - b.top) > 4 ? a.top - b.top : a.left - b.left));
+
+    let statusClockPatched = false;
+    const bubbleClockNodes = [];
+    for (const cn of clockNodes) {
+      if (cn.top < 46 && !statusClockPatched) {
+        cn.tn.nodeValue = payload.statusBarClock;
+        statusClockPatched = true;
+      } else if (cn.top >= 88 && cn.top <= sRect.height - 46) {
+        bubbleClockNodes.push(cn);
+      }
+    }
+
+    const expected = Array.isArray(payload.expectedBubbleTimes) ? payload.expectedBubbleTimes : [];
+    let bubbleTimesPatched = 0;
+    const nMap = Math.min(bubbleClockNodes.length, expected.length);
+    for (let i = 0; i < nMap; i++) {
+      bubbleClockNodes[i].tn.nodeValue = expected[i];
+      bubbleTimesPatched += 1;
+    }
+
+    // Ganti bulatan huruf inisial pada avatar header maupun avatar voice note ('U', 'DD', dll.)
+    let avatarCirclesPatched = 0;
+    for (const el of Array.from(scope.querySelectorAll('div, span'))) {
+      if (el.children.length !== 0) continue;
+      const txt = (el.textContent || '').trim();
+      if (!/^[A-Z]{1,2}$/.test(txt)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 22 || r.width > 64 || Math.abs(r.width - r.height) > 5) continue;
+      const cs = window.getComputedStyle(el);
+      const br = parseFloat(cs.borderRadius || '0');
+      if (br < r.width * 0.35 && cs.borderRadius !== '9999px' && cs.borderRadius !== '50%') continue;
+
+      const relTop = r.top - sRect.top;
+      const relCenter = (r.left - sRect.left) + r.width / 2;
+      const avatarUri = relTop < 95
+        ? payload.contactAvatar
+        : (relCenter > sRect.width * 0.58 ? payload.myAvatar : payload.contactAvatar);
+      if (!avatarUri) continue;
+
+      el.textContent = '';
+      el.style.backgroundImage = `url("${avatarUri}")`;
+      el.style.backgroundSize = 'cover';
+      el.style.backgroundPosition = 'center';
+      el.style.overflow = 'hidden';
+      avatarCirclesPatched += 1;
+    }
+
+    return {
+      patched: true,
+      translatedCount,
+      statusClockPatched,
+      bubbleClockNodes: bubbleClockNodes.length,
+      expectedTimes: expected.length,
+      bubbleTimesPatched,
+      avatarCirclesPatched,
+    };
+  }, slidePayload);
+
+  await page.waitForTimeout(90);
+  return { ...res, patchStats };
 }
 
-async function captureTheFakePngBuffer(page, tempDir, tag, targetRatio, stateLatch) {
+async function captureTheFakePngBuffer(page, tempDir, tag, wantedRatio, stateLatch) {
   if (stateLatch.tryNativeExport) {
     try {
       const dlPromise = page.waitForEvent('download', { timeout: 10000 });
@@ -399,7 +611,7 @@ async function captureTheFakePngBuffer(page, tempDir, tag, targetRatio, stateLat
     }
   }
 
-  const targetHandle = await page.evaluateHandle((wantedRatio) => {
+  const targetHandle = await page.evaluateHandle((ratio) => {
     const scope = document.querySelector('.preview-render-scope');
     if (!scope) return document.body;
     const candidates = Array.from(scope.querySelectorAll('div')).filter((d) => {
@@ -410,52 +622,91 @@ async function captureTheFakePngBuffer(page, tempDir, tag, targetRatio, stateLat
       candidates.sort((a, b) => {
         const ra = a.getBoundingClientRect();
         const rb = b.getBoundingClientRect();
-        const da = Math.abs((ra.height / ra.width) - wantedRatio);
-        const db = Math.abs((rb.height / rb.width) - wantedRatio);
+        const da = Math.abs((ra.height / ra.width) - ratio);
+        const db = Math.abs((rb.height / rb.width) - ratio);
         if (Math.abs(da - db) > 0.06) return da - db;
         return (rb.width * rb.height) - (ra.width * ra.height);
       });
       return candidates[0];
     }
     return scope;
-  }, targetRatio);
+  }, wantedRatio);
   const el = targetHandle.asElement();
   const buf = el ? await el.screenshot({ type: 'png' }) : await page.locator('.preview-render-scope').screenshot({ type: 'png' });
   return { buffer: buf, captureMethod: 'preview-dom-element' };
 }
 
-async function normalizeCapturedSlide(pngBuffer, targetW, targetH, format) {
+async function encodeWithMinBytes(rawPngOrCanvas, width, height, format) {
+  if (format !== 'jpeg') {
+    return sharp(rawPngOrCanvas).png({ compressionLevel: 2 }).toBuffer();
+  }
+  let outBuf = await sharp(rawPngOrCanvas).jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toBuffer();
+  if (outBuf.length <= MIN_FILE_BYTES) {
+    const grain = await sharp(makeNoiseRaw(width, height, 8), {
+      raw: { width, height, channels: 4 },
+    }).png().toBuffer();
+    outBuf = await sharp(rawPngOrCanvas)
+      .composite([{ input: grain, blend: 'over' }])
+      .jpeg({ quality: 97, chromaSubsampling: '4:4:4' })
+      .toBuffer();
+  }
+  return outBuf;
+}
+
+/**
+ * Bangun master 9:16 (1080x1920) & turunan 4:5 (1080x1350) dari tangkapan tunggal 9:16 TheFake.
+ */
+async function buildDualSlidesFromBase916(pngBuffer, format, mode45) {
   const meta = await sharp(pngBuffer).metadata();
-  const srcW = meta.width || targetW;
-  const srcH = meta.height || targetH;
+  const srcW = meta.width || 1080;
+  const srcH = meta.height || 1920;
 
-  const pipeline = sharp(pngBuffer).resize({
-    width: targetW,
-    height: targetH,
-    fit: 'cover',
-    position: 'center',
-    kernel: sharp.kernel.lanczos3,
-  });
+  // 1) Master 9:16 (1080x1920)
+  const master916Png = await sharp(pngBuffer)
+    .resize({ width: 1080, height: 1920, fit: 'cover', position: 'center', kernel: sharp.kernel.lanczos3 })
+    .png()
+    .toBuffer();
+  const buf916 = await encodeWithMinBytes(master916Png, 1080, 1920, format);
 
-  let outBuf;
-  if (format === 'jpeg') {
-    outBuf = await pipeline.jpeg({ quality: 95, chromaSubsampling: '4:4:4' }).toBuffer();
-    if (outBuf.length <= MIN_FILE_BYTES) {
-      const grain = await sharp(makeNoiseRaw(targetW, targetH, 7), {
-        raw: { width: targetW, height: targetH, channels: 4 },
-      }).png().toBuffer();
-      outBuf = await sharp(pngBuffer)
-        .resize({ width: targetW, height: targetH, fit: 'cover', kernel: sharp.kernel.lanczos3 })
-        .composite([{ input: grain, blend: 'over' }])
-        .jpeg({ quality: 97, chromaSubsampling: '4:4:4' })
-        .toBuffer();
-    }
+  // 2) Turunan 4:5 (1080x1350) dari master 9:16 yang proporsional smartphone
+  let canvas45Png;
+  if (mode45 === 'ig_crop') {
+    // Potongan alami 1080x1350 dari master 1080x1920 tanpa bar ketik bawah palsu
+    canvas45Png = await sharp(master916Png)
+      .extract({ left: 0, top: 0, width: 1080, height: 1350 })
+      .png()
+      .toBuffer();
+  } else if (mode45 === 'pillar_blur') {
+    // Layar 9:16 utuh (760x1350) di tengah + ambient blur gelap WA di kanan-kiri
+    const fg = await sharp(master916Png)
+      .resize({ width: 760, height: 1350, fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer();
+    canvas45Png = await sharp(master916Png)
+      .resize({ width: 1080, height: 1350, fit: 'cover' })
+      .blur(26)
+      .modulate({ brightness: 0.42 })
+      .composite([{ input: fg, left: 160, top: 0 }])
+      .png()
+      .toBuffer();
   } else {
-    outBuf = await pipeline.png({ compressionLevel: 2 }).toBuffer();
+    // Default `pillar_black` (gaya tombol Fit Instagram): layar 9:16 utuh (760x1350) + hitam #000000 160px kiri-kanan
+    const fg = await sharp(master916Png)
+      .resize({ width: 760, height: 1350, fit: 'fill', kernel: sharp.kernel.lanczos3 })
+      .png()
+      .toBuffer();
+    canvas45Png = await sharp({
+      create: { width: 1080, height: 1350, channels: 3, background: { r: 0, g: 0, b: 0 } },
+    })
+      .composite([{ input: fg, left: 160, top: 0 }])
+      .png()
+      .toBuffer();
   }
 
+  const buf45 = await encodeWithMinBytes(canvas45Png, 1080, 1350, format);
   return {
-    buffer: outBuf,
+    buf916,
+    buf45,
     sourceWidth: srcW,
     sourceHeight: srcH,
   };
@@ -465,6 +716,7 @@ async function renderCarouselViaTheFake(script, images, options) {
   const opts = options || {};
   const format = String(opts.format || 'jpeg').toLowerCase() === 'png' ? 'png' : 'jpeg';
   const ext = format === 'jpeg' ? 'jpg' : 'png';
+  const mode45 = String(opts.mode45 || process.env.THEFAKE_45_MODE || 'pillar_black').toLowerCase();
   const outputRoot = opts.outputRoot || path.join(__dirname, '..', 'output');
   const allowPlaceholders = Boolean(opts.allowPlaceholders);
   const slideFilter = Array.isArray(opts.slideNumbers) && opts.slideNumbers.length > 0
@@ -477,12 +729,12 @@ async function renderCarouselViaTheFake(script, images, options) {
   const storyDir = path.join(outputRoot, `${storyCode}_Part${part}`);
   const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'wacf-thefake-'));
 
-  for (const sz of SIZES) {
-    await fsp.mkdir(path.join(storyDir, sz.folder), { recursive: true });
-  }
+  await fsp.mkdir(path.join(storyDir, '9_16'), { recursive: true });
+  await fsp.mkdir(path.join(storyDir, '4_5'), { recursive: true });
   await fsp.writeFile(path.join(storyDir, 'script.json'), JSON.stringify(script, null, 2), 'utf8');
 
   const evidenceUris = await prepareEvidenceDataUris(script, images, allowPlaceholders);
+  const avatars = await prepareAvatarDataUris(script, images);
 
   const execPath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined;
   const browser = await chromium.launch({
@@ -503,7 +755,6 @@ async function renderCarouselViaTheFake(script, images, options) {
       acceptDownloads: true,
     });
 
-    // Tangkap semua store Zustand saat bundel Next.js TheFake dievaluasi (`Object.assign(hook, api)`)
     await context.addInitScript(() => {
       window.__WACF_ZUSTAND_STORES__ = [];
       const origAssign = Object.assign;
@@ -531,7 +782,7 @@ async function renderCarouselViaTheFake(script, images, options) {
     const page = await context.newPage();
     await page.goto(THEFAKE_EDITOR_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.waitForSelector('.preview-render-scope', { timeout: 30000 });
-    await page.waitForTimeout(2600);
+    await page.waitForTimeout(2400);
 
     const allSlides = (script && script.slides) || [];
     for (let i = 0; i < allSlides.length; i++) {
@@ -540,39 +791,50 @@ async function renderCarouselViaTheFake(script, images, options) {
       if (slideFilter && !slideFilter.has(slideNum)) continue;
 
       const isIgExt = slide.ig_extension === true;
-      for (const sz of SIZES) {
-        if (sz.key === '9_16' && isIgExt) continue;
-        const t0 = Date.now();
-        const tfState = buildTheFakeSlideState(script, slide, evidenceUris, sz.shareFormat);
-        const inj = await injectSlideIntoTheFakePage(page, tfState);
-        const cap = await captureTheFakePngBuffer(page, tempDir, `${sz.key}_s${slideNum}`, sz.height / sz.width, stateLatch);
-        const norm = await normalizeCapturedSlide(cap.buffer, sz.width, sz.height, format);
+      const t0 = Date.now();
+      const tfState = buildTheFakeSlideState(script, slide, evidenceUris, avatars);
+      const inj = await injectSlideIntoTheFakePage(page, tfState);
+      const cap = await captureTheFakePngBuffer(page, tempDir, `base916_s${slideNum}`, 1920 / 1080, stateLatch);
+      const dual = await buildDualSlidesFromBase916(cap.buffer, format, mode45);
 
-        const outPath = path.join(storyDir, sz.folder, `slide-${slideNum}.${ext}`);
-        await fsp.writeFile(outPath, norm.buffer);
-        filesBySize[sz.key].push({
+      if (!isIgExt) {
+        const out916 = path.join(storyDir, '9_16', `slide-${slideNum}.${ext}`);
+        await fsp.writeFile(out916, dual.buf916);
+        filesBySize['9_16'].push({
           slide_number: slideNum,
-          path: outPath,
-          bytes: norm.buffer.length,
-          source_dimensions: `${norm.sourceWidth}x${norm.sourceHeight}`,
+          path: out916,
+          bytes: dual.buf916.length,
+          source_dimensions: `${dual.sourceWidth}x${dual.sourceHeight}`,
           inject_method: inj.method,
           capture_method: cap.captureMethod,
           elapsed_ms: Date.now() - t0,
         });
-        telemetry.push({
-          slide: slideNum,
-          ratio: sz.key,
-          source_dim: `${norm.sourceWidth}x${norm.sourceHeight}`,
-          bytes: norm.buffer.length,
-          inject: inj.method,
-          os: inj.os,
-          dark: inj.darkMode,
-          fmt: inj.shareFormat,
-          msgs: inj.msgCount,
-          capture: cap.captureMethod,
-          ms: Date.now() - t0,
-        });
       }
+
+      const out45 = path.join(storyDir, '4_5', `slide-${slideNum}.${ext}`);
+      await fsp.writeFile(out45, dual.buf45);
+      filesBySize['4_5'].push({
+        slide_number: slideNum,
+        path: out45,
+        bytes: dual.buf45.length,
+        source_dimensions: `${dual.sourceWidth}x${dual.sourceHeight}`,
+        mode_4_5: mode45,
+        inject_method: inj.method,
+        capture_method: cap.captureMethod,
+        elapsed_ms: Date.now() - t0,
+      });
+
+      telemetry.push({
+        slide: slideNum,
+        source_dim: `${dual.sourceWidth}x${dual.sourceHeight}`,
+        bytes_9_16: isIgExt ? 0 : dual.buf916.length,
+        bytes_4_5: dual.buf45.length,
+        mode_4_5: mode45,
+        avatar_mode: avatars.mode,
+        patch: inj.patchStats,
+        capture: cap.captureMethod,
+        ms: Date.now() - t0,
+      });
     }
   } finally {
     await browser.close().catch(() => {});
@@ -581,6 +843,8 @@ async function renderCarouselViaTheFake(script, images, options) {
 
   return {
     engine: 'thefake-playwright-web',
+    mode_4_5: mode45,
+    avatar_mode: avatars.mode,
     story_code: storyCode,
     part_number: part,
     format,

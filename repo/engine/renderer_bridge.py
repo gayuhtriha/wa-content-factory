@@ -4,18 +4,16 @@
 Urutan jalur render kanonis (Anchor A9):
   1. Bila RENDERER_BASE_URL aktif: panggil POST /render-carousel (header X-API-Key).
   2. Bila renderer/node_modules terpasang (CI GitHub Actions / server lokal):
-     jalankan langsung `node renderer/src/cli_render.js` (Playwright Chromium + Sharp
-     dual-viewport native 1080x1920 & 1080x1350 tanpa daemon Express).
+     jalankan langsung `node renderer/src/cli_render.js` dengan default `RENDERER_ENGINE=thefake`
+     (Playwright Chromium ke TheFake Web base 9:16 + Fit-IG 4:5 + avatar WA + lokalisasi ID,
+     dengan fallback otomatis ke `internal` bila jaringan eksternal gangguan).
   3. Bila mode dry-run lokal tanpa node_modules (`allow_pil_fallback=True`):
-     render dual-viewport native 1080x1920 (`9_16/`) & 1080x1350 (`4_5/`) berbasis
-     Pillow kanonis yang mematuhi penuh cek keras `tools/visual_qc.py` v3 (tanpa
-     pillarbox, palet WA #0b141a / #202c33 / #005c4b, > 51.200 byte, anti-bleed 26px).
+     render dual-viewport native 1080x1920 (`9_16/`) & 1080x1350 (`4_5/`) berbasis Pillow.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import subprocess
 import sys
 import urllib.error
@@ -40,11 +38,7 @@ def _render_native_dual_viewport_pil(
     story_out_dir: Path,
     fmt: str = "jpeg",
 ) -> dict[str, list[Path]]:
-    """Fallback dry-run dual-viewport NATIF (9_16 1080x1920 & 4_5 1080x1350 tanpa pillarbox).
-
-    Hanya dipakai saat dry-run lokal bila Playwright node_modules belum dipasang,
-    agar tools/visual_qc.py v3 dapat memverifikasi seluruh slide 9_16 dan 4_5 secara penuh.
-    """
+    """Fallback dry-run dual-viewport khusus mode dry-run lokal tanpa node_modules."""
     ext = "jpg" if fmt == "jpeg" else "png"
     dir_916 = story_out_dir / "9_16"
     dir_45 = story_out_dir / "4_5"
@@ -54,7 +48,6 @@ def _render_native_dual_viewport_pil(
     story_id = str((script.get("story_meta") or {}).get("story_id") or "KAS-001")
     seed_int = int(hashlib.sha256(story_id.encode("utf-8")).hexdigest()[:8], 16)
     rng_base = np.random.default_rng(seed_int)
-    # Tekstur mikro doodle dark WhatsApp agar ukuran berkas PNG/JPG > 51.200 byte secara organik
     noise_916 = rng_base.integers(0, 14, size=(1920, 1080, 3), dtype=np.uint8)
     noise_45 = noise_916[:1350, :, :]
 
@@ -82,18 +75,15 @@ def _render_native_dual_viewport_pil(
             targets.append(("9_16", dir_916 / f"slide-{s_num}.{ext}", 1080, 1920, noise_916))
 
         for key, out_file, w, h, tex in targets:
-            # Latar #0b141a + tekstur halus doodle
             base_arr = np.empty((h, w, 3), dtype=np.uint8)
             base_arr[:, :, 0] = 11
             base_arr[:, :, 1] = 20
             base_arr[:, :, 2] = 26
-            # Variasi deterministik ringan per slide agar natural dan > 50 KiB
             slide_shift = np.roll(tex, shift=(s_num * 37) % h, axis=0)
             arr = np.clip(base_arr + slide_shift, 0, 255).astype(np.uint8)
             canvas = Image.fromarray(arr, mode="RGB")
             draw = ImageDraw.Draw(canvas)
 
-            # Status bar & Header WA Android Dark (#202c33)
             draw.rectangle([0, 0, w, 156], fill=(32, 44, 51))
             sb = slide.get("status_bar") or {}
             draw.text((42, 16), str(sb.get("time") or "23:10"), fill=(200, 210, 216), font=font_small)
@@ -103,7 +93,7 @@ def _render_native_dual_viewport_pil(
                 fill=(200, 210, 216),
                 font=font_small,
             )
-            draw.ellipse([38, 66, 118, 142], fill=(53, 110, 96))
+            draw.ellipse([38, 66, 118, 142], fill=(98, 120, 132))
             draw.text((138, 72), contact_name[:28], fill=(233, 237, 240), font=font_head)
             draw.text((138, 112), "online", fill=(134, 150, 160), font=font_small)
 
@@ -115,7 +105,6 @@ def _render_native_dual_viewport_pil(
                 msgs_to_draw.append({"type": "date_divider", "date_label": "Hari ini"})
             msgs_to_draw.extend(slide.get("messages") or [])
 
-            # Pastikan kedua warna palet WA (#202c33 & #005c4b) hadir memadai & margin >= 44px dari tepi
             has_in = any(m.get("sender") == "them" for m in msgs_to_draw)
             has_out = any(m.get("sender") == "me" for m in msgs_to_draw)
             for m in msgs_to_draw:
@@ -133,9 +122,7 @@ def _render_native_dual_viewport_pil(
                 fill_col = (0, 92, 75) if is_me else (32, 44, 51)
                 bx0 = 280 if is_me else 48
                 bx1 = (w - 48) if is_me else (w - 280)
-                bh = 108
-                if mtype == "image":
-                    bh = 220
+                bh = 220 if mtype == "image" else 108
                 draw.rounded_rectangle([bx0, y, bx1, y + bh], radius=18, fill=fill_col)
 
                 if mtype == "image":
@@ -154,22 +141,17 @@ def _render_native_dual_viewport_pil(
                     draw.text((bx0 + 28, y + 28), txt, fill=(233, 237, 240), font=font_msg)
                 else:
                     raw_txt = str(m.get("content") or m.get("label") or "Pesan ini telah dihapus")
-                    line1 = raw_txt[:38]
-                    line2 = raw_txt[38:76]
-                    draw.text((bx0 + 28, y + 18), line1, fill=(233, 237, 240), font=font_msg)
-                    if line2:
-                        draw.text((bx0 + 28, y + 54), line2, fill=(233, 237, 240), font=font_msg)
+                    draw.text((bx0 + 28, y + 18), raw_txt[:38], fill=(233, 237, 240), font=font_msg)
+                    if raw_txt[38:76]:
+                        draw.text((bx0 + 28, y + 54), raw_txt[38:76], fill=(233, 237, 240), font=font_msg)
 
                 draw.text((bx1 - 115, y + bh - 30), str(m.get("timestamp") or ""), fill=(170, 190, 185), font=font_small)
                 y += bh + 18
 
-            # Penjaga palet bila sebuah slide kebetulan satu arah saja
             if not has_out:
                 draw.rounded_rectangle([540, h - 178, w - 48, h - 98], radius=16, fill=(0, 92, 75))
             if not has_in:
                 draw.rounded_rectangle([48, h - 178, 520, h - 98], radius=16, fill=(32, 44, 51))
-
-            # Input bar bawah WA (#202c33)
             draw.rounded_rectangle([36, h - 82, w - 36, h - 22], radius=28, fill=(32, 44, 51))
 
             if fmt == "jpeg":
@@ -192,7 +174,7 @@ def render_story_carousel(
     allow_pil_fallback: bool = False,
     env_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Render Script JSON ke dual-viewport (9_16 & 4_5) lewat jalur kanonis Anchor A9."""
+    """Render Script JSON ke dual-viewport (9_16 & 4_5) dengan default engine `thefake`."""
     ep_str = str(env_path) if env_path else None
     meta = script.get("story_meta") or {}
     story_code = str(meta.get("story_id") or "KAS-001")
@@ -203,7 +185,6 @@ def render_story_carousel(
     renderer_url = get_env("RENDERER_BASE_URL", "", env_path=ep_str).rstrip("/")
     renderer_key = get_env("RENDERER_API_KEY", "", env_path=ep_str)
 
-    # 1. Jalur HTTP Microservice (bila RENDERER_BASE_URL dikonfigurasi)
     if renderer_url and renderer_key:
         payload = {
             "script": script,
@@ -226,13 +207,13 @@ def render_story_carousel(
             res_json = json.loads(resp.read().decode("utf-8"))
         return {"engine": "renderer-http", "story_dir": str(story_out_dir), "response": res_json}
 
-    # 2. Jalur CLI langsung Node.js Playwright (`renderer/src/cli_render.js`) bila node_modules tersedia
     renderer_nm = REPO_ROOT / "renderer" / "node_modules" / "playwright"
     cli_js = REPO_ROOT / "renderer" / "src" / "cli_render.js"
     if renderer_nm.exists() and cli_js.is_file():
         img_json = story_out_dir / "_images_map.json"
         img_json.write_text(json.dumps(images_map, ensure_ascii=False), encoding="utf-8")
-        pref_engine = get_env("RENDERER_ENGINE", "internal", env_path=ep_str).strip().lower() or "internal"
+        default_eng = "internal" if dry_run else "thefake"
+        pref_engine = get_env("RENDERER_ENGINE", default_eng, env_path=ep_str).strip().lower() or default_eng
         cmd = [
             "node",
             str(cli_js),
@@ -251,7 +232,6 @@ def render_story_carousel(
             cmd.append("--dry-run")
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=360, check=False)
         if proc.returncode != 0 and pref_engine == "thefake":
-            # Fallback aman ke mesin internal bila situs eksternal TheFake sedang gangguan jaringan
             cmd_fb = [c if c != "thefake" else "internal" for c in cmd]
             proc = subprocess.run(cmd_fb, capture_output=True, text=True, timeout=240, check=False)
             pref_engine = "internal-fallback"
@@ -265,7 +245,6 @@ def render_story_carousel(
             "response": json.loads(proc.stdout.strip().splitlines()[-1]),
         }
 
-    # 3. Fallback PIL dual-viewport khusus mode dry-run lokal tanpa node_modules
     if allow_pil_fallback:
         files = _render_native_dual_viewport_pil(script, images_map, story_out_dir, fmt=fmt)
         return {

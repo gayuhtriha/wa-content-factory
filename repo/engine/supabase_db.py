@@ -145,17 +145,17 @@ class SupabaseRepository:
     def get_today_created_story_count_wib(self) -> int:
         today_start_wib = now_wib().replace(hour=0, minute=0, second=0, microsecond=0)
         if self.offline:
-            return len(self.offline.stories)
+            return sum(1 for s in self.offline.stories.values() if s.get("status") not in ("failed_dlq", "render_failed"))
         iso_start = today_start_wib.isoformat()
         st, rows = supabase_request(
             "GET",
-            f"/rest/v1/stories?select=id&created_at=gte.{iso_start}",
+            f"/rest/v1/stories?select=id,status&created_at=gte.{iso_start}",
             role="service_role",
             env_path=self.env_path,
         )
         if st != 200 or not isinstance(rows, list):
             return 0
-        return len(rows)
+        return sum(1 for r in rows if r.get("status") not in ("failed_dlq", "render_failed"))
 
     def get_recent_topics(self, days: int = 30) -> list[dict[str, Any]]:
         if self.offline:

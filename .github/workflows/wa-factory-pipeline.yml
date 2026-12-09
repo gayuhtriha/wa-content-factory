@@ -12,9 +12,9 @@ on:
         required: false
         default: "auto"
       renderer_engine:
-        description: "Mesin render pilihan (internal | thefake)"
+        description: "Mesin render pilihan (thefake | internal)"
         required: false
-        default: "internal"
+        default: "thefake"
 
 env:
   TZ: Asia/Jakarta
@@ -53,7 +53,8 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MODEL_PROFILE: ${{ secrets.MODEL_PROFILE || 'SIMULASI' }}
-          RENDERER_ENGINE: ${{ github.event.inputs.renderer_engine || secrets.RENDERER_ENGINE || 'internal' }}
+          RENDERER_ENGINE: ${{ github.event.inputs.renderer_engine || secrets.RENDERER_ENGINE || 'thefake' }}
+          THEFAKE_45_MODE: ${{ secrets.THEFAKE_45_MODE || 'pillar_black' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
