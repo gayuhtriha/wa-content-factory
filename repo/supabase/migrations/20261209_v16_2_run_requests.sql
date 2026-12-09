@@ -108,7 +108,7 @@ BEGIN
     'orchestrator',
     'DECISION_NEEDED',
     'manual-trigger:run_request',
-    'high',
+    'tinggi',
     'Permintaan manual Jalankan Cerita Sekarang (niche=' || v_niche || ')'
       || COALESCE(' — catatan: ' || v_row.note, ''),
     'run_request_id=' || v_row.id::TEXT,

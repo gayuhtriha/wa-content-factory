@@ -20,7 +20,7 @@ const POLL_FALLBACK_MS = 30000;
 const HEARTBEAT_MS = 30000;
 const LS_MODE_KEY = 'mc-mode';
 const LS_SESSION_KEY = 'mc-supabase-session';
-const REALTIME_TABLES = ['stories','system_config','agent_run_logs','growth_memory','run_requests'];
+const REALTIME_TABLES = ['stories','system_config','agent_run_logs','growth_memory','run_requests','agent_messages'];
 
 const LS_OVERRIDE_KEY = 'mc-supabase-config-override';
 function slGetOverride(){
@@ -295,6 +295,16 @@ async function slLoadAgentRunLogsLive(){
   const rows = await slRestGet('agent_run_logs?select=agent_name,model_id,step_status,input_tokens,output_tokens,cost_estimate_idr,created_at&order=created_at.desc&limit=50');
   return rows || [];
 }
+async function slLoadAgentMessagesLive(){
+  const rows = await slRestGet('agent_messages?select=id,msg_ref,ref_id,from_agent,to_agent,is_broadcast,msg_type,topic,priority,body,evidence,status,created_at,responded_at&order=created_at.desc&limit=30');
+  window.__MC_LAST_AGENT_MESSAGES__ = Array.isArray(rows) ? rows : [];
+  return window.__MC_LAST_AGENT_MESSAGES__;
+}
+async function slLoadErrorRegistryLive(){
+  const rows = await slRestGet('v_error_registry?select=sumber,id_referensi,kelas,pesan,waktu&order=waktu.desc&limit=30');
+  window.__MC_LAST_ERROR_REGISTRY__ = Array.isArray(rows) ? rows : [];
+  return window.__MC_LAST_ERROR_REGISTRY__;
+}
 async function slLoadRunRequestsLive(){
   const rows = await slRestGet('run_requests?select=id,story_code,niche_override,requested_by,note,status,worker_id,claimed_at,finished_at,result_story_uuid,error_message,created_at,updated_at&order=created_at.desc&limit=10');
   return rows || [];
@@ -369,6 +379,7 @@ async function slRefreshLiveData(){
   if(typeof renderHyp === 'function') renderHyp();
   if(typeof renderHealth === 'function') renderHealth();
   if(typeof renderRunQueue === 'function') renderRunQueue();
+    if(typeof renderLapisSPanel === 'function') renderLapisSPanel();
   if(typeof addFeed === 'function'){
     addFeed('Supabase_Live','DONE','—','Rp 0','{\n  "mode": "' + slMode + '",\n  "realtime": "' + (slRealtimeConnected ? 'tersambung' : 'polling 30 dtk') + '",\n  "sumber": "Supabase (stories, system_config, growth_memory, run_requests, v_token_cost_summary_idr)"\n}','ok');
   }
@@ -505,6 +516,8 @@ function slExitLiveMode(){
   window.__MC_LAST_GROWTH__ = null;
   window.__MC_LAST_HEALTH__ = null;
   window.__MC_LAST_RUN_REQUESTS__ = null;
+  window.__MC_LAST_AGENT_MESSAGES__ = null;
+  window.__MC_LAST_ERROR_REGISTRY__ = null;
   slSetMode('mock');
   if(typeof renderAllMock === 'function'){ try{ renderAllMock(); }catch(e){} }
 }
@@ -543,6 +556,8 @@ const SupabaseLive = {
   loadCostSummaryLive: slLoadCostSummaryLive,
   loadAgentRunLogsLive: slLoadAgentRunLogsLive,
   loadRunRequestsLive: slLoadRunRequestsLive,
+  loadAgentMessagesLive: slLoadAgentMessagesLive,
+  loadErrorRegistryLive: slLoadErrorRegistryLive,
   refreshLiveData: slRefreshLiveData,
   connectRealtime: slConnectRealtime,
   disconnectRealtime: slDisconnectRealtime,
@@ -579,6 +594,7 @@ window.renderAllMock = function(){
   if(typeof renderHyp === 'function') renderHyp();
   if(typeof renderHealth === 'function') renderHealth();
   if(typeof renderRunQueue === 'function') renderRunQueue();
+    if(typeof renderLapisSPanel === 'function') renderLapisSPanel();
 };
 
 document.addEventListener('DOMContentLoaded', function(){

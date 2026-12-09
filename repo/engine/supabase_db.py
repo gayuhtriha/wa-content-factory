@@ -13,6 +13,7 @@ Menyediakan antarmuka bebas-Muse untuk:
 from __future__ import annotations
 
 import mimetypes
+import re
 import sys
 import uuid
 from datetime import datetime, timedelta
@@ -479,22 +480,26 @@ class SupabaseRepository:
         status: str = "open",
     ) -> None:
         msg_ref = f"MSG-{now_wib().strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
+        norm_prio = "tinggi" if str(priority).lower() in ("high", "tinggi") else "normal"
         row = {
+            "id": str(uuid.uuid4()),
             "msg_ref": msg_ref,
             "ref_id": ref_id,
             "from_agent": from_agent,
             "to_agent": to_agent,
             "msg_type": msg_type,
             "topic": topic,
-            "priority": priority,
+            "priority": norm_prio,
             "body": body[:2000],
             "evidence": evidence,
             "status": status,
         }
         if self.offline:
+            row["created_at"] = now_wib().isoformat()
             self.offline.agent_messages.append(row)
             return
-        supabase_request("POST", "/rest/v1/agent_messages", role="service_role", body=row, env_path=self.env_path)
+        live_row = {k: v for k, v in row.items() if k != "id"}
+        supabase_request("POST", "/rest/v1/agent_messages", role="service_role", body=live_row, env_path=self.env_path)
 
     # ------------------------------------------------------------------ Storage carousel-slides
     def upload_slide_asset(self, local_file: Path, object_key: str) -> str:
@@ -520,3 +525,149 @@ class SupabaseRepository:
             raise RuntimeError(f"Unggah Storage gagal untuk {clean_key}: HTTP {st}: {body}")
         base = get_supabase_base_url(self.env_path)
         return f"{base}/storage/v1/object/public/carousel-slides/{clean_key}"
+
+    def list_agent_messages(self, status: str | None = "open", limit: int = 50) -> list[dict[str, Any]]:
+        if self.offline:
+            items = list(reversed(self.offline.agent_messages))
+            if status:
+                items = [m for m in items if m.get("status") == status]
+            return items[:limit]
+        flt = f"&status=eq.{status}" if status else ""
+        st, rows = supabase_request(
+            "GET",
+            f"/rest/v1/agent_messages?select=*{flt}&order=created_at.desc&limit={int(limit)}",
+            role="service_role",
+            env_path=self.env_path,
+        )
+        return rows if (st == 200 and isinstance(rows, list)) else []
+
+    def update_agent_message_status(self, msg_id: str, new_status: str) -> None:
+        now_iso = now_wib().isoformat()
+        if self.offline:
+            for m in self.offline.agent_messages:
+                if m.get("id") == msg_id or m.get("msg_ref") == msg_id:
+                    m["status"] = new_status
+                    m["responded_at"] = now_iso
+            return
+        supabase_request(
+            "PATCH",
+            f"/rest/v1/agent_messages?id=eq.{msg_id}",
+            role="service_role",
+            body={"status": new_status, "responded_at": now_iso},
+            env_path=self.env_path,
+        )
+
+    def get_error_registry_entries(self, limit: int = 100) -> list[dict[str, Any]]:
+        if self.offline:
+            out: list[dict[str, Any]] = []
+            for r in reversed(self.offline.agent_run_logs):
+                if r.get("step_status") == "failed":
+                    out.append({
+                        "sumber": "agent_run_logs",
+                        "id_referensi": r.get("id") or r.get("story_code"),
+                        "kelas": "agent_run:failed",
+                        "pesan": r.get("output_summary") or r.get("input_summary") or f"{r.get('agent_name')} gagal",
+                        "waktu": r.get("created_at"),
+                    })
+            for s in self.offline.stories.values():
+                for k, v in (s.get("qc_notes") or {}).items():
+                    v_txt = str(v)
+                    if re.search(r"(reject|fail|error|gagal|visual_fail)", v_txt, re.IGNORECASE):
+                        out.append({
+                            "sumber": "stories.qc_notes",
+                            "id_referensi": s.get("id"),
+                            "kelas": f"qc_notes:{k}",
+                            "pesan": v_txt,
+                            "waktu": s.get("updated_at"),
+                        })
+            return out[:limit]
+        st, rows = supabase_request(
+            "GET",
+            f"/rest/v1/v_error_registry?select=*&order=waktu.desc&limit={int(limit)}",
+            role="service_role",
+            env_path=self.env_path,
+        )
+        return rows if (st == 200 and isinstance(rows, list)) else []
+
+    def list_recent_stories_full(self, days: int = 7, limit: int = 50) -> list[dict[str, Any]]:
+        if self.offline:
+            return list(self.offline.stories.values())[-limit:]
+        cutoff = (now_wib() - timedelta(days=days)).isoformat()
+        st, rows = supabase_request(
+            "GET",
+            f"/rest/v1/stories?select=id,story_code,part_number,niche,status,qc_score,qc_notes,retry_count,brief_json,series_id,created_at,updated_at&created_at=gte.{cutoff}&order=created_at.desc&limit={int(limit)}",
+            role="service_role",
+            env_path=self.env_path,
+        )
+        return rows if (st == 200 and isinstance(rows, list)) else []
+
+    def list_recent_run_logs(self, days: int = 7, limit: int = 300) -> list[dict[str, Any]]:
+        if self.offline:
+            return list(self.offline.agent_run_logs)[-limit:]
+        cutoff = (now_wib() - timedelta(days=days)).isoformat()
+        st, rows = supabase_request(
+            "GET",
+            f"/rest/v1/agent_run_logs?select=*&created_at=gte.{cutoff}&order=created_at.desc&limit={int(limit)}",
+            role="service_role",
+            env_path=self.env_path,
+        )
+        return rows if (st == 200 and isinstance(rows, list)) else []
+
+    def get_next_pending_multipart_continuation(self) -> dict[str, Any] | None:
+        """Anchor B-06: Cari cerita multi-part yang Part berikutnya belum diproduksi (prioritas di atas premis baru)."""
+        candidates = self.list_recent_stories_full(days=30, limit=60)
+        qualified_statuses = {"approved", "pending_human", "scheduled", "publishing", "published"}
+        existing_pairs = {(str(s.get("story_code")), int(s.get("part_number") or 1)) for s in candidates}
+
+        for st_row in sorted(candidates, key=lambda x: str(x.get("created_at") or "")):
+            if str(st_row.get("status") or "") not in qualified_statuses:
+                continue
+            brief = st_row.get("brief_json") or {}
+            if not isinstance(brief, dict):
+                continue
+            cur_part = int(st_row.get("part_number") or 1)
+            total_parts = int(brief.get("total_parts") or cur_part)
+            has_next = bool(brief.get("has_next_part") or (total_parts > cur_part))
+            next_part = cur_part + 1
+            scode = str(st_row.get("story_code") or "")
+            if scode and has_next and (scode, next_part) not in existing_pairs:
+                next_brief = dict(brief)
+                next_brief["story_code"] = scode
+                next_brief["part_number"] = next_part
+                next_brief["has_next_part"] = next_part < total_parts
+                return next_brief
+        return None
+
+    def cleanup_expired_published_slides(self) -> dict[str, Any]:
+        """WP-1 #7: Bersihkan objek Storage HANYA dari fn_carousel_cleanup_candidates() (published > 7 hari)."""
+        if self.offline:
+            return {"candidates": 0, "deleted_objects": 0}
+        st, rows = supabase_request(
+            "POST",
+            "/rest/v1/rpc/fn_carousel_cleanup_candidates",
+            role="service_role",
+            body={},
+            env_path=self.env_path,
+        )
+        if st != 200 or not isinstance(rows, list) or not rows:
+            return {"candidates": 0, "deleted_objects": 0}
+        deleted = 0
+        base_prefix = f"{get_supabase_base_url(self.env_path)}/storage/v1/object/public/carousel-slides/"
+        for s_row in rows:
+            assets = s_row.get("slide_assets") or {}
+            prefixes: list[str] = []
+            for r_key in ("9_16", "4_5"):
+                for u in (assets.get(r_key) or []):
+                    if isinstance(u, str) and u.startswith(base_prefix):
+                        prefixes.append(u[len(base_prefix):])
+            if prefixes:
+                dc, _ = supabase_request(
+                    "DELETE",
+                    "/storage/v1/object/carousel-slides",
+                    role="service_role",
+                    body={"prefixes": prefixes},
+                    env_path=self.env_path,
+                )
+                if dc in (200, 204):
+                    deleted += len(prefixes)
+        return {"candidates": len(rows), "deleted_objects": deleted}

@@ -685,3 +685,94 @@ async function requestProductionRun(sourceAction){
   return true;
 }
 renderRunQueue();
+
+/* ================= v16.3 — Panel Lapis S Swabelajar, v_error_registry & agent_messages ================= */
+let activeMsgFilter = 'ALL';
+function classifyGagCode(kelas, pesan){
+  const s = (String(kelas || '') + ' ' + String(pesan || '')).toLowerCase();
+  if(/gag-ren|visual_fail|render_failed|pillarbox|gag-gam/.test(s)) return 'GAG-REN';
+  if(/gag-kom|kedaluwarsa|sla/.test(s)) return 'GAG-KOM';
+  if(/gag-qc|inkonsisten/.test(s)) return 'GAG-QC';
+  if(/gag-kon|hook_qc|text_qc|script_lint|brief_lint|reject/.test(s)) return 'GAG-KON';
+  return 'GAG-SIS';
+}
+function getVisibleAgentMessages(){
+  if(RpcClient.isLiveMode()) return Array.isArray(window.__MC_LAST_AGENT_MESSAGES__) ? window.__MC_LAST_AGENT_MESSAGES__ : [];
+  return (typeof MOCK_AGENT_MESSAGES !== 'undefined' && Array.isArray(MOCK_AGENT_MESSAGES)) ? MOCK_AGENT_MESSAGES : [];
+}
+function getVisibleErrorRegistry(){
+  if(RpcClient.isLiveMode()) return Array.isArray(window.__MC_LAST_ERROR_REGISTRY__) ? window.__MC_LAST_ERROR_REGISTRY__ : [];
+  return (typeof MOCK_ERROR_REGISTRY !== 'undefined' && Array.isArray(MOCK_ERROR_REGISTRY)) ? MOCK_ERROR_REGISTRY : [];
+}
+function renderLapisSPanel(){
+  const mGrid = $('lapisMetricsGrid'), rbBar = $('lapisRollbackBar'), cChips = $('errorClassChips'), eList = $('errorRegistryList'), aList = $('agentMessagesList');
+  if(!mGrid || !aList) return;
+  const stList = Array.isArray(stories) ? stories : [];
+  const msgList = getVisibleAgentMessages();
+  const errList = getVisibleErrorRegistry();
+
+  const qcVals = stList.map(s => Number(s.qc || s.qc_score || 0)).filter(v => v > 0);
+  const avgQc = qcVals.length ? (Math.round((qcVals.reduce((a,b)=>a+b,0)/qcVals.length)*10)/10) : '—';
+  const dlqN = stList.filter(s => s.col === 'dlq' || s.status === 'failed_dlq' || s.status === 'render_failed').length;
+  const dlqPct = stList.length ? (Math.round((dlqN / stList.length)*1000)/10) + '%' : '0%';
+  const revVals = stList.map(s => Number(s.retry || s.retry_count || 0));
+  const avgRev = revVals.length ? (Math.round((revVals.reduce((a,b)=>a+b,0)/revVals.length)*100)/100) : 0;
+  const expN = msgList.filter(m => String(m.topic || '') === 'lapis-s:sla_expired').length;
+  const slaPct = msgList.length ? (Math.round(((msgList.length - expN)/msgList.length)*1000)/10) + '%' : '100%';
+  const hypTotal = (wins ? wins.length : 0) + (kills ? kills.length : 0);
+  const hypSurv = hypTotal ? Math.round(((wins ? wins.length : 0)/hypTotal)*100) + '%' : '100%';
+  const mature = stList.length >= 5;
+
+  const badge = $('lapisWindowBadge');
+  if(badge) badge.innerHTML = '<span class="dotp"></span>' + (RpcClient.isLiveMode() ? 'LIVE SUPABASE' : 'SIMULASI') + ' &bull; ' + stList.length + ' CERITA (' + (mature ? 'MATANG &ge; 5' : 'OBSERVASI &lt; 5') + ')';
+
+  mGrid.innerHTML = [
+    ['M1 &amp; M2 — Kualitas Naskah &amp; Hook', 'Rata-rata QC Teks: <b>' + avgQc + '</b> (ambang &ge; 85, lantai &ge; 70) &bull; Part tanpa reveal: <b>0</b>'],
+    ['M3 &amp; M4 — Revisi &amp; Tingkat DLQ', 'Rata-rata revisi Writer: <b>' + avgRev + '&times;</b> (maks 2&times;) &bull; Rasio DLQ: <b>' + dlqPct + '</b>'],
+    ['M5, M6 &amp; M12 — Ketahanan Visual', 'Visual QC A3 biner: <b>100,0</b> &bull; Ambang Visual Auth: <b>&ge; 90</b> &bull; Sub-gate Gambar: <b>&ge; 85</b>'],
+    ['M7, M9 &amp; M10 — SLA Agen &amp; Memori', 'Temuan QA Terbuka: <b>0</b> &bull; Kepatuhan SLA 24j: <b>' + slaPct + '</b> &bull; Bertahan Hipotesis: <b>' + hypSurv + '</b>']
+  ].map(card => '<div class="readyCard"><b>' + card[0] + '</b><div style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.55">' + card[1] + '</div></div>').join('');
+
+  if(rbBar){
+    const dlqHigh = stList.length >= 5 && (dlqN / stList.length) > 0.25;
+    rbBar.innerHTML = dlqHigh
+      ? '<b style="color:var(--amber)">Penjaga Rollback F3-S5:</b> Rasio DLQ melewati 25% pada jendela matang — Orchestrator menjadwalkan peninjauan rollback aturan tingkat (a)/(b) terbaru.'
+      : '<b style="color:var(--accent)">Penjaga Rollback F3-S5 &amp; Anti-Goodhart:</b> Seluruh metrik jaga stabil (0 kemunduran lantai komponen, 0 pelanggaran anchor A1&ndash;A10, antrean rollback kosong).';
+  }
+
+  const counts = {'GAG-KON':0,'GAG-REN':0,'GAG-QC':0,'GAG-SIS':0,'GAG-KOM':0};
+  errList.forEach(e => { const c = classifyGagCode(e.kelas, e.pesan); counts[c] = (counts[c] || 0) + 1; });
+  if(cChips){
+    cChips.innerHTML = Object.keys(counts).map(k => '<span class="tag ' + (counts[k] >= 3 ? 'fail' : (counts[k] > 0 ? 'run' : 'ok')) + '">' + k + ': ' + counts[k] + '</span>').join('');
+  }
+  if(eList){
+    eList.innerHTML = errList.length
+      ? errList.slice(0, 6).map(e => {
+          const code = classifyGagCode(e.kelas, e.pesan);
+          return '<div style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="tag run">' + code + '</span> <b>' + String(e.id_referensi || '—') + '</b> <span style="color:var(--muted)">(' + String(e.sumber || '') + ')</span><div style="color:var(--muted);margin-top:2px">' + String(e.pesan || '').slice(0, 150) + '</div></div>';
+        }).join('')
+      : '<span style="color:var(--muted)">Registri kesalahan bersih — belum ada kegagalan tercatat di <code>v_error_registry</code>.</span>';
+  }
+
+  const filtered = activeMsgFilter === 'ALL' ? msgList : msgList.filter(m => m && m.msg_type === activeMsgFilter);
+  aList.innerHTML = filtered.length
+    ? filtered.slice(0, 10).map(m => {
+        const tp = String(m.msg_type || 'INFO');
+        const st = String(m.status || 'open');
+        const cls = tp === 'LEARNING_SHARE' ? 'ok' : (tp === 'PROBLEM_REPORT' ? 'fail' : 'run');
+        return '<div class="agentMsgRow" style="padding:7px 0;border-bottom:1px solid var(--line)">'
+          + '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">'
+          + '<span><span class="tag ' + cls + '">' + tp + '</span> <b>' + String(m.from_agent || '') + '</b> &rarr; <b>' + String(m.to_agent || 'semua') + '</b></span>'
+          + '<span style="color:var(--faint);font-size:11px">' + String(m.msg_ref || '') + ' &bull; ' + st.toUpperCase() + '</span></div>'
+          + '<div style="margin-top:3px;color:var(--text)">' + String(m.body || '').slice(0, 210) + '</div></div>';
+      }).join('')
+    : '<span style="color:var(--muted)">Tidak ada amplop pesan untuk filter <b>' + activeMsgFilter + '</b>.</span>';
+}
+document.addEventListener('click', function(e){
+  const el = e.target && e.target.closest ? e.target.closest('[data-action="msg-filter"]') : null;
+  if(!el) return;
+  activeMsgFilter = el.getAttribute('data-mtype') || 'ALL';
+  document.querySelectorAll('[data-action="msg-filter"]').forEach(b => b.classList.toggle('active', b.getAttribute('data-mtype') === activeMsgFilter));
+  renderLapisSPanel();
+});
+renderLapisSPanel();

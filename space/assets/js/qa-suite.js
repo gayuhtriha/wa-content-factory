@@ -245,7 +245,7 @@ const QA_CHECKS=[
     && typeof SupabaseLive.MockAdapter.loadRunRequests==='function';
   const rt=Array.isArray(SupabaseLive.REALTIME_TABLES)?SupabaseLive.REALTIME_TABLES:[];
   const expect=['stories','system_config','agent_run_logs','growth_memory','run_requests'];
-  const rtOk=rt.length===5&&expect.every(t=>rt.indexOf(t)>=0);
+  const rtOk=rt.length>=5&&expect.every(t=>rt.indexOf(t)>=0);
   QA_CHECK_DETAIL='loadRunRequestsLive tersedia='+(fnOk?'ya':'TIDAK')+' • REALTIME_TABLES='+JSON.stringify(rt);
   return fnOk&&rtOk; }],
  ['v16.2 — Penjaga anti-klik-ganda antrean run_requests: hasActiveRunRequest mendeteksi status pending/claimed/running secara akurat',()=>{
@@ -254,7 +254,27 @@ const QA_CHECKS=[
   const pendOk=hasActiveRunRequest([{status:'pending'}])===true;
   const runOk=hasActiveRunRequest([{status:'running'}])===true;
   QA_CHECK_DETAIL='idle->false='+(idleOk?'ya':'TIDAK')+' • pending->true='+(pendOk?'ya':'TIDAK')+' • running->true='+(runOk?'ya':'TIDAK');
-  return idleOk&&pendOk&&runOk; }]
+  return idleOk&&pendOk&&runOk; }],
+ ['v16.3 — SupabaseLive berlangganan 6 tabel Realtime (termasuk agent_messages) & memuat v_error_registry',()=>{
+  const ok=typeof SupabaseLive!=='undefined'&&Array.isArray(SupabaseLive.REALTIME_TABLES)&&SupabaseLive.REALTIME_TABLES.length===6&&SupabaseLive.REALTIME_TABLES.indexOf('agent_messages')>=0&&typeof SupabaseLive.loadAgentMessagesLive==='function'&&typeof SupabaseLive.loadErrorRegistryLive==='function';
+  QA_CHECK_DETAIL='REALTIME_TABLES='+JSON.stringify((typeof SupabaseLive!=='undefined'&&SupabaseLive.REALTIME_TABLES)||[]);
+  return ok; }],
+ ['v16.3 — Panel Lapis S merender 4 kartu metrik siklus M1–M13 & penjaga rollback anti-Goodhart F3-S5',()=>{
+  const n=document.querySelectorAll('#lapisMetricsGrid .readyCard').length;
+  const ok=!!$('lapisSPanel')&&n===4&&$('lapisRollbackBar')&&$('lapisRollbackBar').textContent.indexOf('F3-S5')>=0;
+  QA_CHECK_DETAIL='kartu metrik='+n+' • rollback bar F3-S5='+(ok?'aktif':'TIDAK');
+  return ok; }],
+ ['v16.3 — Registri Kesalahan merender ke-5 chip kelas taksonomi GAG-KON/REN/QC/SIS/KOM',()=>{
+  const el=$('errorClassChips');
+  const ok=!!el&&['GAG-KON','GAG-REN','GAG-QC','GAG-SIS','GAG-KOM'].every(k=>el.textContent.indexOf(k)>=0);
+  QA_CHECK_DETAIL='chips='+(el?el.textContent:'kosong');
+  return ok; }],
+ ['v16.3 — Bus Komunikasi Antar-Agen menampilkan amplop MSG-* dengan filter data-action tanpa onclick inline',()=>{
+  const btnN=document.querySelectorAll('[data-action="msg-filter"]').length;
+  const inlineN=document.querySelectorAll('#lapisSPanel [onclick]').length;
+  const ok=!!$('agentMessagesList')&&btnN===5&&inlineN===0&&$('agentMessagesList').textContent.indexOf('MSG-')>=0;
+  QA_CHECK_DETAIL='filterBtns='+btnN+' • onclickInline='+inlineN;
+  return ok; }]
 ];
 function qaResults(){return QA_CHECKS.map(c=>{let ok=false;QA_CHECK_DETAIL='';try{ok=!!c[1]()}catch(e){ok=false}return{name:c[0],ok:ok,detail:QA_CHECK_DETAIL}})}
 function renderQa(){const res=qaResults();const pass=res.filter(r=>r.ok).length;const acts=new Set();document.querySelectorAll('[data-action]').forEach(el=>acts.add(el.getAttribute('data-action')));$('qaList').innerHTML=res.map(r=>'<div class="qaRow"><span>'+r.name+((r.detail)?'<br><span style="color:'+(r.ok?'var(--muted)':'var(--red)')+';font-size:11.5px">Rincian: '+r.detail+'</span>':'')+'</span><span class="tag '+(r.ok?'ok':'fail')+'">'+(r.ok?'PASS':'FAIL')+'</span></div>').join('');$('qaSummary').textContent='Hasil terakhir: '+pass+'/'+res.length+' PASS • diperiksa '+new Date().toLocaleTimeString('id-ID')+' • cakupan '+document.querySelectorAll('[data-action]').length+' elemen interaktif, '+acts.size+' aksi unik terikat handler.';return pass}
@@ -636,6 +656,18 @@ async function runUx(){assertSimulationAllowed('runUx (Mode Pengguna)');if(uxRun
   }catch(e32){s32=false}
   finally{try{closeAuthModal()}catch(e){}try{SupabaseLive.setMode('mock')}catch(e){}try{if($('runReqNiche'))$('runReqNiche').value='auto';if($('runReqNote'))$('runReqNote').value=''}catch(e){}}
   uxRec('Tombol Jalankan Cerita Sekarang: menambah antrean run_requests di MOCK & menahan aksi sampai login Admin di LIVE baca-saja',s32);
+  /* 33 — v16.3: Filter Bus Komunikasi Antar-Agen & Panel Lapis S di Growth Brain */
+  let s33=false;
+  try{
+    uxClick('[data-action="tab"][data-tab="growth"]');await wait(200);
+    const allCount=document.querySelectorAll('#agentMessagesList .agentMsgRow').length;
+    uxClick('[data-action="msg-filter"][data-mtype="PROPOSAL"]');await wait(150);
+    const propOnly=document.querySelectorAll('#agentMessagesList .agentMsgRow').length===1&&$('agentMessagesList').textContent.indexOf('PERBAIKAN')>=0;
+    uxClick('[data-action="msg-filter"][data-mtype="ALL"]');await wait(150);
+    const restored=document.querySelectorAll('#agentMessagesList .agentMsgRow').length===allCount&&allCount>=4;
+    s33=propOnly&&restored;
+  }catch(e33){s33=false}
+  uxRec('Lapis S & Bus Komunikasi Antar-Agen: saring amplop PROPOSAL berbukti lalu pulihkan tampilan Semua',s33);
  }catch(err){uxRec('Lintasan terputus di tengah: '+err.message,false)}
  /* Pulihkan kondisi awal sesi */
  stories=JSON.parse(snap.stories);wins=snap.wins;kills=snap.kills;SUGG=JSON.parse(snap.sugg);prevNextFix=snap.prevNextFix;
@@ -645,7 +677,7 @@ async function runUx(){assertSimulationAllowed('runUx (Mode Pengguna)');if(uxRun
  if(typeof TokenIdr!=='undefined'&&TokenIdr.getProfile()!==snap.profile&&typeof setProfile==='function')setProfile(snap.profile);
  if(typeof isFsActive==='function'&&isFsActive()&&typeof exitFullscreen==='function')exitFullscreen();
  document.documentElement.style.setProperty('--faint',snap.faint);if(!snap.focusBoost)document.body.classList.remove('focusBoost');$('feed').style.maxHeight=snap.feedMax;$('app').classList.remove('sim-mobile');
- closeInspector();closeConfirm();closeDrawer();resetSim();renderKanban();renderHyp();renderSugg();switchTab('live');if(typeof fitGraph==='function')fitGraph();renderQa();
+ closeInspector();closeConfirm();closeDrawer();resetSim();renderKanban();renderHyp();renderSugg();if(typeof renderLapisSPanel==='function')renderLapisSPanel();switchTab('live');if(typeof fitGraph==='function')fitGraph();renderQa();
  const tuntas=uxScen.filter(s=>s.ok).length;
  $('uxSummary').textContent='Hasil terakhir: '+tuntas+'/'+uxScen.length+' skenario tuntas • '+uxFind.length+' temuan feedback pengguna • diperiksa '+new Date().toLocaleTimeString('id-ID')+' • kondisi awal sesi sudah dipulihkan (semua aksi simulasi).';
  uxRenderFind();btn.disabled=false;$('uxRunText').textContent='Jalankan Uji UX';uxRunning=false;
@@ -653,4 +685,4 @@ async function runUx(){assertSimulationAllowed('runUx (Mode Pengguna)');if(uxRun
  toast('Uji UX selesai: '+tuntas+'/'+uxScen.length+' skenario tuntas, '+uxFind.length+' temuan pengguna');
 }
 /* INISIALISASI — dijalankan terakhir, sesudah semua definisi (app + qa) tersedia. */
-seedFeed();renderAnchors();renderGlossary();renderKanban();renderHyp();renderHealth();renderQa();renderSugg();
+seedFeed();renderAnchors();renderGlossary();renderKanban();renderHyp();renderHealth();renderQa();renderSugg();if(typeof renderLapisSPanel==='function')renderLapisSPanel();

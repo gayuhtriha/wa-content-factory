@@ -833,7 +833,7 @@ BEGIN
     'orchestrator',
     'DECISION_NEEDED',
     'manual-trigger:run_request',
-    'high',
+    'tinggi',
     'Permintaan manual Jalankan Cerita Sekarang (niche=' || v_niche || ')'
       || COALESCE(' — catatan: ' || v_row.note, ''),
     'run_request_id=' || v_row.id::TEXT,
@@ -932,7 +932,9 @@ GROUP BY
   arl.agent_name,
   arl.model_id;
 
+GRANT SELECT ON v_error_registry TO authenticated;
 GRANT SELECT ON v_token_cost_summary_idr TO authenticated;
+GRANT EXECUTE ON FUNCTION fn_carousel_cleanup_candidates() TO service_role;
 
 -- ----------------------------------------------------------------------------
 -- Supabase Realtime — Mission Control Space berlangganan perubahan pada
@@ -981,6 +983,14 @@ BEGIN
          AND schemaname = 'public' AND tablename = 'run_requests'
      ) THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE run_requests;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime')
+     AND NOT EXISTS (
+       SELECT 1 FROM pg_publication_tables
+       WHERE pubname = 'supabase_realtime'
+         AND schemaname = 'public' AND tablename = 'agent_messages'
+     ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE agent_messages;
   END IF;
 END;
 $$;

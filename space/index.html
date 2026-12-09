@@ -368,6 +368,35 @@
       </div>
     </div>
   </div>
+  <div class="card" style="margin-top:16px" id="lapisSPanel">
+    <div class="secHead">
+      <div><h2 style="font-size:18px">Lapis S Swabelajar — Metrik Siklus M1&ndash;M13, Registri Kesalahan &amp; Komunikasi Antar-Agen</h2><p>Otomasi Fase 3 (<code>F3-S1..F3-S6</code> &amp; <code>Kom-2..Kom-4</code>): refleksi otomatis pasca-run, konsolidasi SLA pesan 24 jam, agregasi <code>v_error_registry</code> 5 kelas <code>GAG-*</code>, dan penjaga rollback anti-Goodhart tanpa mengubah 10 Anchor Beku.</p></div>
+      <span class="pill live on" id="lapisWindowBadge"><span class="dotp"></span>LAPIS S AKTIF &bull; JENDELA 7 HARI</span>
+    </div>
+    <div id="lapisMetricsGrid" class="readyGrid" style="margin-top:10px"></div>
+    <div id="lapisRollbackBar" style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--inset);border:1px solid var(--line);font-size:12.5px;line-height:1.6"></div>
+    <div class="grid2" style="margin-top:14px">
+      <div style="background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:13px">
+        <h3 style="margin:0 0 6px;font-size:15px">Registri Kesalahan 5 Kelas (<code>v_error_registry</code>)</h3>
+        <p class="desc" style="margin:0 0 10px">Aturan Bagian 2.2: pola gagal yang sama &ge; 3&times; otomatis memicu <code>PROPOSAL</code> cek permanen ke Agen R&amp;D. Catatan bersifat append-only.</p>
+        <div id="errorClassChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+        <div id="errorRegistryList" style="font-size:12.5px;line-height:1.6"></div>
+      </div>
+      <div style="background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:13px">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <h3 style="margin:0;font-size:15px">Bus Komunikasi Antar-Agen (<code>agent_messages</code>)</h3>
+          <div class="segCtrl" role="group" aria-label="Filter jenis pesan agen">
+            <button data-action="msg-filter" data-mtype="ALL" class="active">Semua</button>
+            <button data-action="msg-filter" data-mtype="LEARNING_SHARE">Learning</button>
+            <button data-action="msg-filter" data-mtype="PROBLEM_REPORT">Problem</button>
+            <button data-action="msg-filter" data-mtype="PROPOSAL">Proposal</button>
+            <button data-action="msg-filter" data-mtype="DECISION_NEEDED">Decision</button>
+          </div>
+        </div>
+        <div id="agentMessagesList" style="font-size:12.5px;line-height:1.6;max-height:290px;overflow:auto"></div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- SYSTEM -->
@@ -513,7 +542,7 @@
   </div>
 </section>
 </main>
-<footer class="site">Space v16.2 Standalone (modular: assets/styles.css + assets/js/token-idr.js, assets/js/mock-data.js, assets/js/rpc-client.js, assets/js/supabase-live.js, assets/js/app.js, assets/js/qa-suite.js) — Mode ganda: MOCK (default) / LIVE Supabase. v16.2: pemicu manual &ldquo;Jalankan Cerita Sekarang&rdquo; terhubung ke antrean <code>run_requests</code> via <code>rpc_request_run</code> berpenjaga anti-klik-ganda, serta Realtime diperluas ke 5 tabel (termasuk <code>growth_memory</code> &amp; <code>run_requests</code>). Graph v1.1: 17 node / 35 edge &bull; 13 agen. Tidak ada kunci peran server / token rahasia di frontend.</footer>
+<footer class="site">Space v16.3 Standalone (Fase 3 Penuh + Lapis S Swabelajar) (modular: assets/styles.css + assets/js/token-idr.js, assets/js/mock-data.js, assets/js/rpc-client.js, assets/js/supabase-live.js, assets/js/app.js, assets/js/qa-suite.js) — Mode ganda: MOCK (default) / LIVE Supabase. v16.3: panel Lapis S Swabelajar (metrik M1&ndash;M13, <code>v_error_registry</code> 5 kelas <code>GAG-*</code>, bus <code>agent_messages</code>, penjaga rollback F3-S5), pemicu manual &ldquo;Jalankan Cerita Sekarang&rdquo; (<code>run_requests</code> / <code>rpc_request_run</code>), serta Realtime 6 tabel. Graph v1.1: 17 node / 35 edge &bull; 13 agen. Tidak ada kunci peran server / token rahasia di frontend.</footer>
 </div>
 
 <!-- DRAWER -->

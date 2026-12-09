@@ -59,6 +59,12 @@ from engine.renderer_bridge import (  # noqa: E402
 from engine.social_publisher import SocialMediaPublisher  # noqa: E402
 from engine.supabase_db import InMemorySupabaseStore, SupabaseRepository  # noqa: E402
 from engine.telegram_gate import send_human_gate_card  # noqa: E402
+from engine.self_improving import (  # noqa: E402
+    compute_lapis_s_cycle_metrics,
+    consolidate_open_messages_and_sla,
+    emit_post_run_reflection,
+)
+from tools.brief_lint import validate_brief_dict  # noqa: E402
 
 
 class WaContentFactoryDagRunner:
@@ -148,6 +154,9 @@ class WaContentFactoryDagRunner:
         cap_idr = float(cfg.get("monthly_budget_cap_idr") or 150000.0)
         spent_idr = self.repo.get_monthly_spend_idr()
         ratio = (spent_idr / cap_idr) if cap_idr > 0 else 0.0
+        sla_summary = consolidate_open_messages_and_sla(self.repo)
+        cleanup_summary = self.repo.cleanup_expired_published_slides()
+        lapis_metrics = compute_lapis_s_cycle_metrics(self.repo)
         anomalies = self.repo.evaluate_platform_anomalies()
 
         alerts: list[str] = []
@@ -168,6 +177,9 @@ class WaContentFactoryDagRunner:
             "budget_blocked": ratio >= 1.0,
             "paused_platforms": anomalies["paused_platforms"],
             "null_metric_alerts": anomalies["null_metric_alerts"],
+            "sla_consolidation": sla_summary,
+            "storage_cleanup_wp1_7": cleanup_summary,
+            "lapis_s_cycle_metrics": lapis_metrics,
             "alerts": alerts,
         }
 
@@ -210,52 +222,71 @@ class WaContentFactoryDagRunner:
             agent_name="orchestrator",
             step_status="completed",
             input_summary=f"niche={effective_niche}, profile={profile}, autopilot={autopilot_enabled}",
-            output_summary="Circuit breaker A6 lolos; memulai siklus Research Brief 2-tahap.",
+            output_summary="Circuit breaker A6 lolos; konsolidasi Lapis S F3-S2 & cek antrean Part B-06.",
             model_id="deterministic-router",
         )
+        lapis_s_pre = consolidate_open_messages_and_sla(self.repo)
 
-        # ---- Node 2: Research Brief (2-Tahap: Flash-Lite Grounding -> Hydrogen Shortlist) ----
-        rb_charter = self._read_agent_charter("research-brief")
-        t0 = time.time()
-        rb_s1 = self.llm.generate_json(
-            model_class=resolve_agent_model_class("research-brief", profile, stage=1),
-            system_prompt=rb_charter,
-            user_prompt=(
-                "[STAGE:RESEARCH_STAGE_1]\n"
-                f"Niche aktif: {effective_niche}\n"
-                f"Growth Memory: {json.dumps(growth, ensure_ascii=False)}\n"
-                f"Topik 30 hari terakhir (hindari duplikat): {json.dumps(recent_topics[:20], ensure_ascii=False)}\n"
-                "Keluarkan JSON {'candidates': [...]} berisi kandidat topik mikrofiksi chat WA Indonesia natural."
-            ),
-            use_search_grounding=not self.dry_run,
-        )
-        total_cost_idr += self._record_llm_step(
-            story_uuid=None,
-            story_code=story_code_hint,
-            agent_name="research-brief:stage1",
-            res=rb_s1,
-            fx_rate=fx_rate,
-            profile=profile,
-            input_summary="Kumpul kandidat topik + growth_memory",
-            output_summary="Kandidat mentah terkumpul",
-            duration_ms=int((time.time() - t0) * 1000),
-        )
+        # ---- Anchor B-06: Prioritaskan Part lanjutan yang belum diproduksi sebelum premis baru ----
+        continuation_brief = None if story_code_hint else self.repo.get_next_pending_multipart_continuation()
+        rb_s2 = None
+        if continuation_brief:
+            selected_brief = dict(continuation_brief)
+            t0 = time.time()
+        else:
+            # ---- Node 2: Research Brief (2-Tahap: Flash-Lite Grounding -> Hydrogen Shortlist) ----
+            rb_charter = self._read_agent_charter("research-brief")
+            t0 = time.time()
+            rb_s1 = self.llm.generate_json(
+                model_class=resolve_agent_model_class("research-brief", profile, stage=1),
+                system_prompt=rb_charter,
+                user_prompt=(
+                    "[STAGE:RESEARCH_STAGE_1]\n"
+                    f"Niche aktif: {effective_niche}\n"
+                    f"Growth Memory: {json.dumps(growth, ensure_ascii=False)}\n"
+                    f"Topik 30 hari terakhir (hindari duplikat): {json.dumps(recent_topics[:20], ensure_ascii=False)}\n"
+                    "Keluarkan JSON {'candidates': [...]} berisi kandidat topik mikrofiksi chat WA Indonesia natural."
+                ),
+                use_search_grounding=not self.dry_run,
+                temperature=0.55,
+            )
+            total_cost_idr += self._record_llm_step(
+                story_uuid=None,
+                story_code=story_code_hint,
+                agent_name="research-brief:stage1",
+                res=rb_s1,
+                fx_rate=fx_rate,
+                profile=profile,
+                input_summary="Kumpul kandidat topik + growth_memory",
+                output_summary="Kandidat mentah terkumpul",
+                duration_ms=int((time.time() - t0) * 1000),
+            )
 
-        t0 = time.time()
-        suggested_code = story_code_hint or f"WACF-{now_wib().strftime('%m%d-%H%M')}"
-        rb_s2 = self.llm.generate_json(
-            model_class=resolve_agent_model_class("research-brief", profile, stage=2),
-            system_prompt=rb_charter,
-            user_prompt=(
-                "[STAGE:RESEARCH_STAGE_2]\n"
-                f"Kandidat Tahap 1: {json.dumps(rb_s1.parsed_json, ensure_ascii=False)}\n"
-                f"Kode cerita saran: {suggested_code}\n"
-                "Pilih 1 topik terkuat dan keluarkan JSON {'selected': {'story_code', 'series_code', "
-                "'part_number', 'niche', 'category', 'title', 'topic_summary', 'hypothesis_tested', "
-                "'characters', 'detective_detail'}}."
-            ),
-        )
-        selected_brief = dict((rb_s2.parsed_json or {}).get("selected") or {})
+            suggested_code = story_code_hint or f"WACF-{now_wib().strftime('%m%d-%H%M')}"
+            brief_feedback = ""
+            selected_brief = {}
+            for brief_try in range(1, 3):
+                t0 = time.time()
+                rb_s2 = self.llm.generate_json(
+                    model_class=resolve_agent_model_class("research-brief", profile, stage=2),
+                    system_prompt=rb_charter,
+                    user_prompt=(
+                        "[STAGE:RESEARCH_STAGE_2]\n"
+                        f"Kandidat Tahap 1: {json.dumps(rb_s1.parsed_json, ensure_ascii=False)}\n"
+                        f"Kode cerita saran: {suggested_code}\n"
+                        f"{brief_feedback}"
+                        "Pilih 1 topik terkuat dan keluarkan JSON {'selected': {'story_code', 'series_code', "
+                        "'part_number', 'niche', 'category', 'title', 'topic_summary', 'hypothesis_tested', "
+                        "'characters': [{'name','role':'me'|'them','relationship','voice_style'}], 'detective_detail'}}."
+                    ),
+                    temperature=0.45,
+                )
+                selected_brief = dict((rb_s2.parsed_json or {}).get("selected") or {})
+                selected_brief.setdefault("story_code", story_code_hint or suggested_code)
+                b_ok, b_errs = validate_brief_dict(selected_brief)
+                if b_ok or brief_try == 2:
+                    break
+                brief_feedback = f"Perbaiki kekurangan brief G-06 berikut: {b_errs}\n" 
         story_code = str(story_code_hint or selected_brief.get("story_code") or f"WACF-{int(time.time()) % 10000:04d}")
         selected_brief["story_code"] = story_code
         niche_val = str(selected_brief.get("niche") or ("mistis_pov" if effective_niche == "auto" else effective_niche))
@@ -284,17 +315,28 @@ class WaContentFactoryDagRunner:
             }
         )
         story_uuid = story_row["id"]
-        total_cost_idr += self._record_llm_step(
-            story_uuid=story_uuid,
-            story_code=story_code,
-            agent_name="research-brief",
-            res=rb_s2,
-            fx_rate=fx_rate,
-            profile=profile,
-            input_summary="Penilaian kandidat Tahap 2",
-            output_summary=f"Brief terpilih: {story_code} ({niche_val})",
-            duration_ms=int((time.time() - t0) * 1000),
-        )
+        if rb_s2 is not None:
+            total_cost_idr += self._record_llm_step(
+                story_uuid=story_uuid,
+                story_code=story_code,
+                agent_name="research-brief",
+                res=rb_s2,
+                fx_rate=fx_rate,
+                profile=profile,
+                input_summary="Penilaian kandidat Tahap 2 + validasi G-06",
+                output_summary=f"Brief terpilih: {story_code} ({niche_val})",
+                duration_ms=int((time.time() - t0) * 1000),
+            )
+        else:
+            self.repo.log_agent_run(
+                story_uuid=story_uuid,
+                story_code=story_code,
+                agent_name="research-brief",
+                step_status="completed",
+                input_summary="Antrean Part lanjutan B-06",
+                output_summary=f"Melanjutkan {story_code} Part {part_number}",
+                model_id="deterministic-b06-continuation",
+            )
 
         # ---- Node 3: Story Architect (Validasi Brief + Mini-Arc + Fact Book) ----
         sa_charter = self._read_agent_charter("story-architect")
@@ -339,6 +381,8 @@ class WaContentFactoryDagRunner:
         approved_script: dict[str, Any] | None = None
         final_qc_score = 0
         final_hook_score = 0
+        used_writer_revisions = 0
+        used_render_retries = 0
         evidence_map: dict[str, str] = {}
         evidence_future_done = False
 
@@ -417,7 +461,7 @@ class WaContentFactoryDagRunner:
                         f"Outline Arsitek: {json.dumps(architect_plan.get('mini_arc') or {}, ensure_ascii=False)}\n"
                         f"Script JSON (lolos script_lint A2): {json.dumps(script_candidate, ensure_ascii=False)}\n"
                         "Nilai dengan rubrik Anchor A4 (bobot 35/25/40, lantai komponen >= 70, total >= 85, "
-                        "hook_qc >= 15/20). Keluarkan JSON {'decision': 'APPROVED'|'REJECTED', 'total_score': int, "
+                        "hook_qc >= 15/20). Protokol Goldfish G-02: nilai HANYA artefak naskah & anchor beku. Keluarkan JSON {'decision': 'APPROVED'|'REJECTED', 'total_score': int, "
                         "'components': {'bahasa': int, 'teknis_hp': int, 'retensi': int}, "
                         "'hook_qc': {'score': int, 'max_score': 20, 'passed': bool}, 'revision_notes': [...]}."
                     ),
@@ -531,6 +575,7 @@ class WaContentFactoryDagRunner:
                 approved_script = script_candidate
                 final_qc_score = total_sc
                 final_hook_score = hook_sc
+                used_writer_revisions = attempt - 1
                 break
 
             revision_notes = list(qg_data.get("revision_notes") or [{"message_id": "ALL", "note": "Naikkan skor ke >=85 & lantai >=70"}])
@@ -661,6 +706,7 @@ class WaContentFactoryDagRunner:
                     system_prompt=va_charter,
                     user_prompt="[STAGE:VISUAL_AUTH_QC]\nVerifikasi keaslian visual pasca-render (ambang >= 90).",
                     inline_images=inline_slides,
+                    temperature=0.1,
                 )
                 total_cost_idr += self._record_llm_step(
                     story_uuid=story_uuid,
@@ -698,6 +744,7 @@ class WaContentFactoryDagRunner:
                 },
             )
             if final_visual_score >= 90:
+                used_render_retries = render_attempt - 1
                 break
             if render_attempt >= 3:
                 self.repo.update_story(
@@ -761,7 +808,7 @@ class WaContentFactoryDagRunner:
             tg_info = {"sent": False, "mode": "autopilot_scheduled"}
             final_status = "scheduled"
 
-        return {
+        result_payload = {
             "status": "OK",
             "story_uuid": story_uuid,
             "story_code": story_code,
@@ -772,12 +819,18 @@ class WaContentFactoryDagRunner:
             "qc_score": final_qc_score,
             "hook_score": final_hook_score,
             "visual_score": final_visual_score,
+            "writer_revisions": used_writer_revisions,
+            "render_retries": used_render_retries,
             "slides_9_16": len(uploaded_assets["9_16"]),
             "slides_4_5": len(uploaded_assets["4_5"]),
             "total_cost_idr": round(total_cost_idr, 2),
             "telegram_gate": tg_info,
+            "lapis_s_pre_consolidation": lapis_s_pre,
             "elapsed_sec": round(time.time() - t_start, 2),
         }
+        result_payload["lapis_s_reflection"] = emit_post_run_reflection(self.repo, result_payload)
+        result_payload["lapis_s_metrics"] = compute_lapis_s_cycle_metrics(self.repo)
+        return result_payload
 
     # ------------------------------------------------------------------ Queue Consumer (run_requests)
     def consume_pending_run_requests(self, max_items: int = 2) -> list[dict[str, Any]]:
@@ -830,7 +883,7 @@ class WaContentFactoryDagRunner:
         if self.repo.is_offline:
             scheduled = [s for s in self.repo.offline.stories.values() if s["status"] == "scheduled"]
         else:
-            from tools.env_loader import supabase_request
+            from env_loader import supabase_request
 
             st, rows = supabase_request(
                 "GET",
@@ -897,6 +950,8 @@ def run_cli(argv: list[str] | None = None) -> int:
                 "agent_run_logs_count": len(mem_store.agent_run_logs),
                 "agent_messages_count": len(mem_store.agent_messages),
                 "storage_objects_uploaded": len(mem_store.storage_objects),
+                "renderer_engine": next((r.get("model_id") for r in reversed(mem_store.agent_run_logs) if r.get("agent_name") == "renderer-archivist"), "unknown"),
+                "visual_qc_summary": next((r.get("output_summary") for r in reversed(mem_store.agent_run_logs) if r.get("agent_name") == "tool-visual-qc"), "unknown"),
                 "ops_guardian": ops,
             }
             print(json.dumps(payload, ensure_ascii=False, indent=2))
