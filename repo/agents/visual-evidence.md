@@ -157,3 +157,11 @@ Catat ke `agent_run_logs` dengan `agent_name = 'Visual_Evidence_Agent'`:
 Selalu isi `story_uuid`, `story_code`, `attempt_number`, `duration_ms`,
 `cost_estimate_idr` bila tersedia. Jangan menulis kredensial / API key
 ke log.
+
+## Aturan Kamera HP Adaptif Konteks & Kompresi WhatsApp 2-Tahap (`v16.3.7+` — OTOMATIS SISTEM)
+
+Sistem secara otomatis menyesuaikan fisika optik kamera HP dengan konteks naskah & dialog sekitar (tidak kaku):
+1. **`clear_handheld`** (ruang cukup terang / memotret struk, meja, layar, barang dari dekat): optik kamera HP modern 24mm tajam (`deep depth-of-field` tanpa bokeh DSLR palsu) + *micro-handshake* halus `3x3`.
+2. **`hurried_motion`** (memotret diam-diam, mengintip, sambil jalan, panik): sensor modern tetap bersih namun memiliki *directional wrist motion blur* `5x5` + kemiringan pegang alami.
+3. **`dim_lowlight_zoom`** (lorong/kamar temaram malam hari, CCTV, atau *digital pinch-zoom* jarak jauh): pencahayaan temaram realistis, resolusi optik sedikit lunak/agak buram sesuai jarak/gelap + *luma sensor grain* wajar.
+4. **Kompresi Ulang WhatsApp 2-Tahap Wajib**: seluruh foto bukti & foto profil selalu melewati *Camera JPEG* lalu dikompresi ulang oleh *WhatsApp Standard Media Encoder* (`chromaSubsampling 4:2:0`, `JPEG q69–q78`, batas sisi `1080–1280 px`).

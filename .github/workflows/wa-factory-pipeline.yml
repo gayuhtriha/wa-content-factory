@@ -15,6 +15,10 @@ on:
         description: "Mesin render pilihan (thefake | internal)"
         required: false
         default: "thefake"
+      story_code:
+        description: "Kode cerita opsional untuk resume-render"
+        required: false
+        default: ""
 
 env:
   TZ: Asia/Jakarta
@@ -72,5 +76,6 @@ jobs:
           else
             python3 -m engine.dag_runner \
               --mode "${{ github.event.inputs.mode || 'tick' }}" \
-              --niche "${{ github.event.inputs.niche || 'auto' }}"
+              --niche "${{ github.event.inputs.niche || 'auto' }}" \
+              --story-code "${{ github.event.inputs.story_code || '' }}"
           fi

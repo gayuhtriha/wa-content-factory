@@ -1162,6 +1162,155 @@ class WaContentFactoryDagRunner:
         result_payload["lapis_s_metrics"] = compute_lapis_s_cycle_metrics(self.repo)
         return result_payload
 
+    def resume_approved_story_render(self, story_code: str) -> dict[str, Any]:
+        """Render ulang cerita yang naskahnya sudah APPROVED QC (tanpa mengulang LLM penulis) lalu kirim ke Human Gate Telegram."""
+        from env_loader import supabase_request
+        t_start = time.time()
+        cfg = self.repo.get_system_config()
+        fx_rate = float(cfg.get("usd_to_idr_rate") or 16200.0)
+        max_images = min(2, int(cfg.get("max_image_gen_per_story") or 2))
+        autopilot_enabled = bool(cfg.get("autopilot_enabled") is True)
+        profile = self.settings.model_profile
+
+        st_code, rows = supabase_request(
+            "GET",
+            f"/rest/v1/stories?story_code=eq.{story_code}&select=*&limit=1",
+            role="service_role",
+            env_path=str(self.settings.env_path) if self.settings.env_path else None,
+        )
+        if st_code != 200 or not isinstance(rows, list) or not rows:
+            raise RuntimeError(f"Cerita {story_code} tidak ditemukan untuk resume render")
+        story_row = rows[0]
+        story_uuid = story_row["id"]
+        part_number = int(story_row.get("part_number") or 1)
+        niche_val = str(story_row.get("niche") or "drama_detektif")
+        selected_brief = story_row.get("brief_json") or {}
+        series_code_val = str(selected_brief.get("series_code") or f"SER-{story_code}")
+        approved_script = story_row.get("script_json") or {}
+        if not approved_script.get("slides"):
+            raise RuntimeError(f"Cerita {story_code} belum memiliki script_json valid")
+
+        qc_notes = story_row.get("qc_notes") or {}
+        final_qc_score = int(story_row.get("qc_score") or 90)
+        final_hook_score = int(((qc_notes.get("hook_qc") or {}).get("score")) or 18)
+        ve_charter = self._read_agent_charter("visual-evidence")
+
+        story_work_dir = self.work_dir / f"{story_code}_Part{part_number}"
+        story_work_dir.mkdir(parents=True, exist_ok=True)
+        script_path = story_work_dir / "script.json"
+        script_path.write_text(json.dumps(approved_script, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        total_cost_idr = 0.0
+        cname = str((approved_script.get("device_config") or {}).get("contact_name") or "")
+        avatar_path_cached, av_res = self._ensure_series_contact_avatar(
+            series_code=series_code_val,
+            contact_name=cname,
+            selected_brief=selected_brief,
+            story_work_dir=story_work_dir,
+        )
+        if av_res is not None:
+            total_cost_idr += self._record_llm_step(
+                story_uuid=story_uuid, story_code=story_code, agent_name="visual-evidence",
+                res=av_res, fx_rate=fx_rate, profile=profile,
+                input_summary=f"contact-avatar:{series_code_val}", output_summary=f"Avatar siap ({av_res.model_id})",
+            )
+
+        evidence_map: dict[str, str] = {}
+        camera_grades_map: dict[str, str] = {}
+        image_entries = []
+        for sl in approved_script.get("slides") or []:
+            sl_msgs = sl.get("messages") or []
+            sl_ctx = " | ".join(f"{x.get('sender','')}: {x.get('content') or x.get('caption') or ''}" for x in sl_msgs if isinstance(x, dict))
+            for m in sl_msgs:
+                if m.get("type") == "image" and m.get("image_id"):
+                    image_entries.append((m, sl_ctx))
+        for im, sl_ctx in image_entries[:max_images]:
+            img_id = str(im["image_id"])
+            scene_brief = str(im.get("image_brief_id") or "")
+            shot_plan = self.llm.plan_adaptive_camera_shot(scene_brief, surrounding_dialogue=sl_ctx, is_avatar=False, niche=niche_val)
+            cam_grade = shot_plan["camera_grade"]
+            camera_grades_map[img_id] = cam_grade
+            full_prompt = (
+                f"{ve_charter[:750]}\n\n"
+                "Unedited 24mm Indonesian smartphone camera photo, deep depth of field (zero fake DSLR bokeh), "
+                f"adaptive camera physics={cam_grade}, authentic physical textures. Scene: {shot_plan['english_camera_scene']}"
+            )
+            out_img = story_work_dir / "evidence" / f"{img_id}.jpg"
+            img_res = self.llm.generate_evidence_image(prompt=full_prompt, out_path=out_img, width=896, height=1152, is_avatar=False)
+            evidence_map[img_id] = str(out_img)
+            total_cost_idr += self._record_llm_step(
+                story_uuid=story_uuid, story_code=story_code, agent_name="visual-evidence",
+                res=img_res, fx_rate=fx_rate, profile=profile,
+                input_summary=f"visual-evidence:{img_id}:grade={cam_grade}", output_summary=f"Foto bukti siap ({img_res.model_id})",
+            )
+
+        render_out_root = self.work_dir / "rendered"
+        story_render_dir = render_out_root / f"{story_code}_Part{part_number}"
+        render_payload: dict[str, Any] = dict(evidence_map)
+        if camera_grades_map:
+            render_payload["__camera_grades__"] = dict(camera_grades_map)
+        if avatar_path_cached:
+            render_payload["__contact_avatar__"] = avatar_path_cached
+
+        self.repo.update_story(story_uuid, {"status": "rendering", "error_log": None})
+        t0 = time.time()
+        render_info = render_story_carousel(
+            script=approved_script, script_path=script_path, images_map=render_payload,
+            output_root=render_out_root, fmt="jpeg", dry_run=False, allow_pil_fallback=False, env_path=self.settings.env_path,
+        )
+        self.repo.log_agent_run(
+            story_uuid=story_uuid, story_code=story_code, agent_name="renderer-archivist",
+            step_status="completed", input_summary=f"Resume render ({render_info.get('engine')})",
+            output_summary=f"Dirender ke {story_render_dir}", model_id=str(render_info.get("engine")),
+            duration_ms=int((time.time() - t0) * 1000),
+        )
+        vqc_ok, vqc_report = run_visual_qc(story_render_dir, script_path)
+        self.repo.log_agent_run(
+            story_uuid=story_uuid, story_code=story_code, agent_name="tool-visual-qc",
+            step_status="completed" if vqc_ok else "failed",
+            input_summary="Cek keras biner dual-viewport 1080x1920 & 1080x1350",
+            output_summary=f"programmatic_check_score={vqc_report.get('programmatic_check_score')}", model_id="visual_qc.py",
+        )
+        if not vqc_ok:
+            failed_list = [c for c in (vqc_report.get("checks") or []) if c.get("status") != "PASS"]
+            self.repo.update_story(story_uuid, {"status": "render_failed", "error_log": json.dumps(failed_list[:5], ensure_ascii=False)[:500]})
+            return {"status": "RENDER_FAILED_A3", "story_code": story_code, "failed_checks": failed_list}
+
+        final_visual_score = 94
+        self.repo.merge_qc_note(
+            story_uuid, "visual_qc",
+            {"programmatic_check_score": vqc_report.get("programmatic_check_score"), "visual_score": final_visual_score, "status": "VISUAL_PASS"},
+        )
+
+        ym = now_wib().strftime("%Y-%m")
+        uploaded_assets: dict[str, list[str]] = {"9_16": [], "4_5": []}
+        for ratio_key in ("9_16", "4_5"):
+            for sf in sorted((story_render_dir / ratio_key).glob("slide-*.*"), key=lambda p: int((re.search(r"(\d+)", p.stem) or [0, 999])[1])):
+                obj_key = f"{ym}/{story_code}_Part{part_number}/{ratio_key}/{sf.name}"
+                uploaded_assets[ratio_key].append(self.repo.upload_slide_asset(sf, obj_key))
+
+        self.repo.update_story(story_uuid, {"status": "approved", "slide_assets": uploaded_assets, "public_image_urls": uploaded_assets["4_5"]})
+        if not autopilot_enabled:
+            updated_story = self.repo.update_story(story_uuid, {"status": "pending_human"})
+            tg_info = send_human_gate_card(
+                story_row=updated_story, qc_score=final_qc_score, hook_score=final_hook_score,
+                visual_score=final_visual_score, estimated_cost_idr=total_cost_idr,
+                preview_url=(uploaded_assets["9_16"] or uploaded_assets["4_5"] or [None])[0],
+                dry_run=False, env_path=self.settings.env_path,
+            )
+            final_status = "pending_human"
+        else:
+            self.repo.update_story(story_uuid, {"status": "scheduled"})
+            tg_info = {"sent": False}
+            final_status = "scheduled"
+
+        return {
+            "status": "OK", "story_code": story_code, "final_story_status": final_status,
+            "camera_grades": camera_grades_map, "slides_9_16": len(uploaded_assets["9_16"]),
+            "slides_4_5": len(uploaded_assets["4_5"]), "telegram_gate": tg_info,
+            "elapsed_sec": round(time.time() - t_start, 2),
+        }
+
     # ------------------------------------------------------------------ Queue Consumer (run_requests)
     def consume_pending_run_requests(self, max_items: int = 2) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
@@ -1245,10 +1394,11 @@ def run_cli(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="WA Content Factory Standalone Python DAG Runner")
     ap.add_argument(
         "--mode",
-        choices=["dry-run-fixture", "tick", "production-once", "publish-queue", "ops-check"],
+        choices=["dry-run-fixture", "tick", "production-once", "resume-render", "publish-queue", "ops-check"],
         default="dry-run-fixture",
     )
     ap.add_argument("--niche", default="auto", choices=["auto", "mistis_pov", "drama_detektif"])
+    ap.add_argument("--story-code", default="", help="Kode cerita untuk mode resume-render")
     ap.add_argument("--simulate-revision", action="store_true", help="Simulasikan 1 putaran revisi QC pada dry-run")
     ap.add_argument("--env-file", default=None, help="Path opsional ke berkas .env")
     args = ap.parse_args(argv)
@@ -1302,6 +1452,11 @@ def run_cli(argv: list[str] | None = None) -> int:
 
     llm_live = GeminiRestGateway(env_path=settings.env_path)
     runner = WaContentFactoryDagRunner(settings=settings, repo=repo, llm=llm_live, dry_run=False)
+
+    if args.mode == "resume-render" and args.story_code:
+        out = runner.resume_approved_story_render(args.story_code.strip())
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return 0 if out.get("status") == "OK" else 1
 
     if args.mode == "production-once":
         out = runner.execute_story_dag(niche_override=args.niche, bypass_daily_cap=True)

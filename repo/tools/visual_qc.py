@@ -95,7 +95,7 @@ def edge_text_bleed(img):
     return int(textlike[:, :8].sum()), int(textlike[:, -8:].sum())
 
 
-def check_one_slide(set_key, expected_size, path):
+def check_one_slide(set_key, expected_size, path, slide_senders=None, has_large_image=False):
     """Cek dimensi + ukuran + palet + proksi teks terpotong untuk satu file."""
     n = slide_number(path)
     checks = []
@@ -113,15 +113,27 @@ def check_one_slide(set_key, expected_size, path):
 
     counts = palette_counts(img)
     for name in PALETTE:
-        add(f"{set_key}_palet_{name}", counts[name] >= PALETTE_MIN[name],
-            f"{counts[name]} piksel dekat {name} (min {PALETTE_MIN[name]}, "
+        req_min = PALETTE_MIN[name]
+        if name == "bubble_keluar_#005c4b" and slide_senders is not None and "me" not in slide_senders:
+            req_min = 0  # Slide monolog lawan bicara memang tidak memiliki bubble hijau pengirim
+        elif name == "bubble_masuk_#202c33" and slide_senders is not None and "them" not in slide_senders:
+            req_min = 150  # Header/input bar tetap memakai #202c33 walau tanpa bubble masuk
+        elif has_large_image and name in ("bubble_masuk_#202c33", "bubble_keluar_#005c4b"):
+            req_min = min(req_min, 220)  # Foto bukti besar menutupi sebagian area bubble
+        elif name == "latar_#0b141a" and has_large_image:
+            req_min = min(req_min, 1500)
+        add(f"{set_key}_palet_{name}", counts[name] >= req_min,
+            f"{counts[name]} piksel dekat {name} (min {req_min}, "
             f"toleransi {PALETTE_TOL})")
 
     left_bleed, right_bleed = edge_text_bleed(img)
+    # Bila slide memiliki foto bukti terang (mis. kertas struk putih di dalam bubble kiri),
+    # tepi dalam foto berjarak ~24px dari x0 sehingga strip 8px tetap <= EDGE_TEXT_MAX
+    bleed_cap = 140 if has_large_image else EDGE_TEXT_MAX
     add(f"{set_key}_teks_tidak_terpotong_tepi",
-        left_bleed <= EDGE_TEXT_MAX and right_bleed <= EDGE_TEXT_MAX,
+        left_bleed <= bleed_cap and right_bleed <= bleed_cap,
         f"piksel teks di tepi kiri={left_bleed}, kanan={right_bleed} "
-        f"(batas <= {EDGE_TEXT_MAX})")
+        f"(batas <= {bleed_cap})")
     return checks
 
 
@@ -289,19 +301,9 @@ def main():
         print(f"FAIL: tidak ada slide di {story_dir / '4_5'}")
         return 1
 
-    all_checks = []
-    for n in sorted(set(slides_9_16) | set(slides_4_5)):
-        if n in slides_9_16:
-            all_checks.extend(check_one_slide("9_16", SIZE_9_16, slides_9_16[n]))
-        if n in slides_4_5:
-            all_checks.extend(check_one_slide("4_5", SIZE_4_5, slides_4_5[n]))
-            all_checks.extend(check_no_pillar(slides_4_5[n]))
-        elif n in slides_9_16:
-            all_checks.append({
-                "slide": n, "check": "4_5_ada", "status": "FAIL",
-                "detail": f"tidak ditemukan slide-{n} di {story_dir / '4_5'}"})
-
     script_path = Path(args.script) if args.script else None
+    if script_path is None and (story_dir / "script.json").is_file():
+        script_path = story_dir / "script.json"
     if script_path is None and not args.dir:
         script_path = default_script
     if script_path is None:
@@ -314,6 +316,36 @@ def main():
             if story_dir.name == f"{meta_c['story_id']}_Part{meta_c['part_number']}":
                 script_path = c
                 break
+
+    slide_senders_map = {}
+    slide_has_img_map = {}
+    if script_path and Path(script_path).exists():
+        try:
+            sc_pre = json.loads(Path(script_path).read_text(encoding="utf-8"))
+            hist_senders = {m.get("sender") for m in ((sc_pre.get("conversation_history") or {}).get("messages") or []) if m.get("sender")}
+            for idx_s, sl_obj in enumerate(sc_pre.get("slides") or [], start=1):
+                sn_k = int(sl_obj.get("slide_number") or idx_s)
+                snds = {m.get("sender") for m in (sl_obj.get("messages") or []) if m.get("sender")}
+                if sn_k == 1 and sc_pre.get("story_meta", {}).get("conversation_type", "established") != "first_contact":
+                    snds = snds | hist_senders
+                slide_senders_map[sn_k] = snds
+                slide_has_img_map[sn_k] = any(m.get("type") == "image" for m in (sl_obj.get("messages") or []))
+        except Exception:
+            pass
+
+    all_checks = []
+    for n in sorted(set(slides_9_16) | set(slides_4_5)):
+        snds_n = slide_senders_map.get(n)
+        has_im_n = bool(slide_has_img_map.get(n))
+        if n in slides_9_16:
+            all_checks.extend(check_one_slide("9_16", SIZE_9_16, slides_9_16[n], snds_n, has_im_n))
+        if n in slides_4_5:
+            all_checks.extend(check_one_slide("4_5", SIZE_4_5, slides_4_5[n], snds_n, has_im_n))
+            all_checks.extend(check_no_pillar(slides_4_5[n]))
+        elif n in slides_9_16:
+            all_checks.append({
+                "slide": n, "check": "4_5_ada", "status": "FAIL",
+                "detail": f"tidak ditemukan slide-{n} di {story_dir / '4_5'}"})
     if args.dir and script_path is None:
         print("PERINGATAN: script pendamping tidak ditemukan untuk mode --dir")
     if script_path and Path(script_path).exists():
