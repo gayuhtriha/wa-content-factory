@@ -139,8 +139,9 @@ def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> 
             f"everyday non-studio WhatsApp profile picture, no text, no watermark: {core}"
         )
     return (
-        f"Raw unedited modern Android smartphone camera photo taken at night in Indonesia, "
-        f"dim indoor fluorescent or street lighting, slight camera grain, no text, no watermark: {core}"
+        f"Candid modern smartphone photo in Indonesia, clean modern mobile camera sensor clarity (not grainy or pixelated), "
+        f"subtle natural handheld motion blur from hasty one-handed capture, slightly off-level casual angle, "
+        f"realistic indoor fluorescent/LED or night ambient lighting, no studio bokeh, no text, no watermark: {core}"
     )
 
 
@@ -175,9 +176,9 @@ def _validate_and_normalize_photo_bytes(
                 rgb = rgb.crop((0, y0, w, y0 + new_h))
 
             rgb = rgb.resize((target_w, target_h), Image.Resampling.LANCZOS)
-            if darken_slightly and float(arr.mean()) > 125.0:
-                rgb = ImageEnhance.Brightness(rgb).enhance(0.68)
-                rgb = ImageEnhance.Contrast(rgb).enhance(1.08)
+            if darken_slightly and float(arr.mean()) > 175.0:
+                rgb = ImageEnhance.Brightness(rgb).enhance(0.88)
+                rgb = ImageEnhance.Contrast(rgb).enhance(1.03)
 
             out_buf = BytesIO()
             rgb.save(out_buf, format="JPEG", quality=86)

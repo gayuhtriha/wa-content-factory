@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import urllib.error
@@ -334,7 +335,7 @@ def archive_slides_to_gdrive(story_dir: Path, story_code: str, part_number: int,
         sub_path = story_dir / ratio_sub
         if not sub_path.is_dir():
             continue
-        for slide_file in sorted(sub_path.glob("slide-*.*")):
+        for slide_file in sorted(sub_path.glob("slide-*.*"), key=lambda p: int((re.search(r"(\d+)", p.stem) or [0, 999])[1])):
             target_name = f"{ratio_sub}_{slide_file.name}"
             subprocess.run(
                 [sys.executable, str(drive_py), "upload", str(slide_file), folder_id, target_name],

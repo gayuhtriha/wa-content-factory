@@ -32,7 +32,7 @@ const { chromium } = require('playwright');
 const THEFAKE_EDITOR_URL = 'https://www.thefake.design/app?platform=whatsapp&mode=chat&panel=editor';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const MIN_FILE_BYTES = 51200;
-const EVIDENCE_JPEG_QUALITY = 62;
+const EVIDENCE_JPEG_QUALITY = 83;
 
 function sanitizeCode(value, fallback) {
   const cleaned = String(value == null ? '' : value).replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
@@ -106,17 +106,10 @@ async function prepareAvatarDataUris(script, images) {
   }
 
   try {
-    const cropped = await sharp(rawAvatar)
+    const jpg = await sharp(rawAvatar)
       .rotate()
-      .resize({ width: 256, height: 256, fit: 'cover', position: 'attention' })
-      .png()
-      .toBuffer();
-    const grain = await sharp(makeNoiseRaw(256, 256, 12), {
-      raw: { width: 256, height: 256, channels: 4 },
-    }).png().toBuffer();
-    const jpg = await sharp(cropped)
-      .composite([{ input: grain, blend: 'over' }])
-      .jpeg({ quality: 74, chromaSubsampling: '4:2:0' })
+      .resize({ width: 320, height: 320, fit: 'cover', position: 'attention', kernel: sharp.kernel.lanczos3 })
+      .jpeg({ quality: 86, chromaSubsampling: '4:4:4' })
       .toBuffer();
     return {
       contactAvatar: 'data:image/jpeg;base64,' + jpg.toString('base64'),
@@ -177,17 +170,23 @@ async function prepareEvidenceDataUris(script, images, allowPlaceholders) {
       }
       raw = await makeRealisticRoomEvidenceBuffer();
     }
-    const resized = await sharp(raw)
+    // Estetika kamera HP modern: sensor ISP bersih (tanpa bintik noise burik), sedikit directional
+    // handheld shutter motion blur (~1.3px goyangan pergelangan tangan saat memotret tergesa) + JPEG q83 WA standar
+    const motionKernel = {
+      width: 5,
+      height: 5,
+      kernel: [
+        0.03, 0.00, 0.00, 0.00, 0.00,
+        0.00, 0.13, 0.02, 0.00, 0.00,
+        0.00, 0.02, 0.60, 0.02, 0.00,
+        0.00, 0.00, 0.02, 0.13, 0.00,
+        0.00, 0.00, 0.00, 0.00, 0.03,
+      ],
+    };
+    const processed = await sharp(raw)
       .rotate()
-      .resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true })
-      .png()
-      .toBuffer();
-    const meta = await sharp(resized).metadata();
-    const noisePng = await sharp(makeNoiseRaw(meta.width || 720, meta.height || 900, 22), {
-      raw: { width: meta.width || 720, height: meta.height || 900, channels: 4 },
-    }).png().toBuffer();
-    const processed = await sharp(resized)
-      .composite([{ input: noisePng, blend: 'over' }])
+      .resize({ width: 1152, height: 1152, fit: 'inside', withoutEnlargement: true, kernel: sharp.kernel.lanczos3 })
+      .convolve(motionKernel)
       .jpeg({ quality: EVIDENCE_JPEG_QUALITY, chromaSubsampling: '4:2:0' })
       .toBuffer();
     dataUris[imageId] = 'data:image/jpeg;base64,' + processed.toString('base64');

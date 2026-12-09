@@ -755,8 +755,8 @@ class WaContentFactoryDagRunner:
                     scene_brief = str(im.get("image_brief_id") or "")
                     full_prompt = (
                         f"{ve_charter[:750]}\n\n"
-                        "Raw unedited Indonesian mid-range Android smartphone snapshot, WhatsApp compression, "
-                        f"natural ambient lighting, zero studio bokeh. Scene: {scene_brief}"
+                        "Candid modern Indonesian smartphone camera photo, clean modern mobile ISP clarity (zero heavy static noise), "
+                        f"subtle natural handheld motion blur / shutter lag, slightly off-center casual angle, realistic ambient lighting, zero studio bokeh. Scene: {scene_brief}"
                     )
                     out_img = story_work_dir / "evidence" / f"{img_id}.jpg"
                     try:
@@ -907,7 +907,7 @@ class WaContentFactoryDagRunner:
                 system_prompt=va_charter,
                 user_prompt=(
                     "[STAGE:IMAGE_PRE_QC]\nNilai keaslian foto bukti pra-render (ambang >= 85). "
-                    "Catatan: foto bukti merupakan foto kamera nyata yang akan diberi grain & kompresi WhatsApp JPEG q62 oleh Sharp sebelum ditempel ke bubble chat. "
+                    "Catatan: foto bukti merupakan jepretan kamera HP modern (jernih standar HP masa kini dengan sedikit directional handheld motion blur alami & JPEG q83 WhatsApp standar) sebelum ditempel ke bubble chat. "
                     "Keluarkan JSON {'image_qc_score': int, 'passed': bool, 'notes': str}."
                 ),
                 inline_images=inline_imgs[:2],
@@ -997,7 +997,7 @@ class WaContentFactoryDagRunner:
                     ev_file = next(iter(sorted((story_render_dir / "9_16").glob(f"slide-{img_slide_nums[0]}.*"))), None)
                 chosen_files = [p for p in [s1_file, ev_file] if p is not None and p.is_file()]
                 if not chosen_files:
-                    chosen_files = sorted((story_render_dir / "9_16").glob("slide-*.*"))[:2]
+                    chosen_files = sorted((story_render_dir / "9_16").glob("slide-*.*"), key=lambda p: int((re.search(r"(\d+)", p.stem) or [0, 999])[1]))[:2]
                 inline_slides = [("image/jpeg", p.read_bytes()) for p in chosen_files]
 
                 va_res = self.llm.generate_json(
@@ -1006,7 +1006,7 @@ class WaContentFactoryDagRunner:
                     user_prompt=(
                         f"[STAGE:VISUAL_AUTH_QC]\nPaket {story_code} Part {part_number} sudah LULUS 100.0 pada tools/visual_qc.py "
                         "(dirender memakai mesin TheFake Playwright base 9:16 smartphone 1080x1920 + Fit-IG 1080x1350 dengan foto profil WA realistis, "
-                        "foto bukti nyata terkompresi Sharp q62, lokalisasi Bahasa Indonesia, dan jam individual per bubble; "
+                        "foto bukti kamera HP modern dengan subtle handheld motion blur & JPEG q83, lokalisasi Bahasa Indonesia, dan jam individual per bubble; "
                         "pita overlay_text sengaja ditiadakan di layar TheFake agar 100% menyerupai tangkapan layar WA murni). "
                         "Audit keaslian visual slide terlampir (ambang >= 90) dan keluarkan JSON: "
                         "{'verdict': 'VISUAL_PASS'|'VISUAL_FAIL', 'visual_score': int, 'breakdown': {...}, 'defects': [...]}."
@@ -1062,7 +1062,7 @@ class WaContentFactoryDagRunner:
         ym = now_wib().strftime("%Y-%m")
         uploaded_assets: dict[str, list[str]] = {"9_16": [], "4_5": []}
         for ratio_key in ("9_16", "4_5"):
-            for sf in sorted((story_render_dir / ratio_key).glob("slide-*.*")):
+            for sf in sorted((story_render_dir / ratio_key).glob("slide-*.*"), key=lambda p: int((re.search(r"(\d+)", p.stem) or [0, 999])[1])):
                 obj_key = f"{ym}/{story_code}_Part{part_number}/{ratio_key}/{sf.name}"
                 pub_url = self.repo.upload_slide_asset(sf, obj_key)
                 uploaded_assets[ratio_key].append(pub_url)

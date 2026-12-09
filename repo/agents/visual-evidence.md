@@ -13,7 +13,7 @@ foto bukti yang terlihat seperti jepretan HP amatir sungguhan.
 
 Setiap prompt gambar WAJIB memuat rangkaian kata kunci berikut apa adanya:
 
-> `raw unedited smartphone snapshot, taken hastily on a mid-range phone camera, heavy high-ISO digital noise, slight hand-shake motion blur, imperfect off-center framing, harsh uneven ambient lighting, authentic Indonesian everyday setting (ceramic floor tiles, local wall switches, plastic chairs or HPL office desk, cool white fluorescent or dim tungsten light), WhatsApp compression look`
+> `raw unedited smartphone snapshot, taken hastily on a mid-range phone camera, modern smartphone camera ISP clarity (clean sensor without heavy static grain), subtle handheld wrist-shake motion blur and slight shutter lag from hasty one-handed capture, slightly tilted off-center candid framing, natural indoor LED/fluorescent or night ambient light with slight lamp bloom, authentic Indonesian everyday setting (ceramic floor tiles, local wall switches, plastic chairs or HPL office desk)`
 
 Struktur prompt: `[deskripsi adegan dari image_brief_id, diterjemahkan ke
 bahasa Inggris] + ", " + [rangkaian kata kunci wajib di atas]`.
@@ -85,7 +85,7 @@ oleh Visual QC. Cerita teks murni tidak memakai jalur ini sama sekali
 
 - File gambar mentah bukti (disimpan sebagai `raw_evidence.jpg` oleh
   Renderer & Archivist), terhubung ke `image_id` pada bubble terkait.
-- Kamu TIDAK mengompresi gambar; penurunan kualitas JPEG 60–65% + grain
+- Kamu TIDAK mengompresi gambar; sentuhan directional handheld motion blur tipis + JPEG q83 standar WhatsApp modern
   adalah pekerjaan Sharp di Renderer. Tugasmu hanya memastikan foto
   mentahnya sudah terlihat amatir sejak dari prompt.
 

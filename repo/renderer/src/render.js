@@ -52,7 +52,7 @@ const MASTER_SIZE = SIZE_9_16;
 const IG_SIZE = SIZE_4_5;
 
 const MIN_FILE_BYTES = 51200; // circuit breaker: setiap slide wajib > 51200 byte (50 KiB)
-const EVIDENCE_JPEG_QUALITY = 62; // brief: kualitas JPEG foto bukti 60–65%
+const EVIDENCE_JPEG_QUALITY = 83; // brief: kualitas JPEG foto bukti 60–65%
 const SUPPORTED_FORMATS = ['png', 'jpeg']; // format screenshot slide yang didukung
 const JPEG_QUALITY = 94; // kualitas screenshot JPEG slide (format: "jpeg")
 const FORMAT_EXT = { png: 'png', jpeg: 'jpg' }; // format -> ekstensi berkas slide
@@ -159,7 +159,7 @@ async function processEvidenceImage(inputBuffer) {
     const width = meta.width || 900;
     const height = meta.height || 900;
 
-    const noisePng = await sharp(makeNoiseRaw(width, height, 26), {
+    const noisePng = await sharp(makeNoiseRaw(width, height, 4), {
       raw: { width, height, channels: 4 },
     })
       .png()
