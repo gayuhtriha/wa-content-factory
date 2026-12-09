@@ -232,9 +232,12 @@ def render_story_carousel(
     if renderer_nm.exists() and cli_js.is_file():
         img_json = story_out_dir / "_images_map.json"
         img_json.write_text(json.dumps(images_map, ensure_ascii=False), encoding="utf-8")
+        pref_engine = get_env("RENDERER_ENGINE", "internal", env_path=ep_str).strip().lower() or "internal"
         cmd = [
             "node",
             str(cli_js),
+            "--engine",
+            pref_engine,
             "--script",
             str(script_path),
             "--images",
@@ -246,13 +249,18 @@ def render_story_carousel(
         ]
         if dry_run:
             cmd.append("--dry-run")
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=240, check=False)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=360, check=False)
+        if proc.returncode != 0 and pref_engine == "thefake":
+            # Fallback aman ke mesin internal bila situs eksternal TheFake sedang gangguan jaringan
+            cmd_fb = [c if c != "thefake" else "internal" for c in cmd]
+            proc = subprocess.run(cmd_fb, capture_output=True, text=True, timeout=240, check=False)
+            pref_engine = "internal-fallback"
         if img_json.exists():
             img_json.unlink()
         if proc.returncode != 0:
             raise RuntimeError(f"renderer/ CLI gagal (exit {proc.returncode}): {proc.stderr or proc.stdout}")
         return {
-            "engine": "renderer-node-cli",
+            "engine": f"renderer-node-cli:{pref_engine}" if pref_engine != "internal" else "renderer-node-cli",
             "story_dir": str(story_out_dir),
             "response": json.loads(proc.stdout.strip().splitlines()[-1]),
         }
