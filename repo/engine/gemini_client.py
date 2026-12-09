@@ -37,20 +37,15 @@ VERTEX_EXPRESS_REST_BASE = "https://aiplatform.googleapis.com/v1beta1/publishers
 
 
 def _build_gemini_endpoint_and_headers(api_key: str, model_id: str, action: str) -> tuple[str, dict[str, str], bool]:
-    """Pilih otomatis endpoint Google AI Studio (AIza*) vs Vertex AI Express Mode (AQ.*)."""
-    import urllib.parse
-    is_vertex = api_key.startswith("AQ.")
+    """Gunakan generativelanguage.googleapis.com (x-goog-api-key) secara native untuk AIza* maupun AQ.*."""
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
+        "x-goog-api-key": api_key,
         "User-Agent": USER_AGENT,
     }
-    if is_vertex:
-        url = f"{VERTEX_EXPRESS_REST_BASE}/{model_id}:{action}?key={urllib.parse.quote(api_key)}"
-    else:
-        url = f"{GEMINI_REST_BASE}/{model_id}:{action}"
-        headers["x-goog-api-key"] = api_key
-    return url, headers, is_vertex
+    url = f"{GEMINI_REST_BASE}/{model_id}:{action}"
+    return url, headers, False
 
 
 @dataclass
@@ -116,7 +111,7 @@ class GeminiRestGateway:
         for model_id in candidates:
             gen_cfg: dict[str, Any] = {
                 "temperature": temperature,
-                "maxOutputTokens": max_output_tokens,
+                "maxOutputTokens": max(2048, int(max_output_tokens)),
             }
             if not use_search_grounding:
                 gen_cfg["responseMimeType"] = "application/json"
@@ -161,7 +156,7 @@ class GeminiRestGateway:
                 except urllib.error.HTTPError as exc:
                     err_body = exc.read().decode("utf-8", errors="replace")[:240]
                     last_err = f"{model_id} HTTP {exc.code}: {err_body}"
-                    if exc.code in (429, 500, 502, 503, 504) and attempt == 0:
+                    if exc.code in (500, 502, 503, 504) and attempt == 0:
                         time.sleep(2.0)
                         continue
                     break
