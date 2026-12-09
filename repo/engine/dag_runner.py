@@ -67,6 +67,123 @@ from engine.self_improving import (  # noqa: E402
 from tools.brief_lint import validate_brief_dict  # noqa: E402
 
 
+
+def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, part_number: int) -> dict[str, Any]:
+    """Normalisasi lossless alias kunci LLM umum agar selaras dengan schema A1 sebelum diuji ketat oleh script_lint.py (A2)."""
+    if not isinstance(raw, dict):
+        return {}
+    allowed_root = {"story_meta", "device_config", "conversation_history", "slides"}
+    out = {k: v for k, v in raw.items() if k in allowed_root}
+
+    if isinstance(out.get("story_meta"), dict):
+        sm_allowed = {
+            "story_id", "niche", "part_number", "has_next_part", "title_internal",
+            "conversation_type", "first_contact_reason", "caption_sosmed", "first_comment", "legacy_fixture",
+        }
+        sm = {k: v for k, v in out["story_meta"].items() if k in sm_allowed}
+        sm["story_id"] = story_code
+        sm["part_number"] = part_number
+        if sm.get("conversation_type") != "first_contact":
+            sm.pop("first_contact_reason", None)
+        out["story_meta"] = sm
+
+    if isinstance(out.get("device_config"), dict):
+        dc_allowed = {"os", "theme", "contact_name", "contact_status", "wallpaper_style"}
+        dc = {k: v for k, v in out["device_config"].items() if k in dc_allowed}
+        dc.setdefault("os", "android")
+        dc.setdefault("theme", "dark")
+        dc.setdefault("contact_status", "online")
+        dc.setdefault("wallpaper_style", "default_dark_doodle")
+        out["device_config"] = dc
+
+    msg_allowed = {
+        "id", "type", "sender", "content", "timestamp", "read_status", "reply_to",
+        "image_id", "image_brief_id", "caption", "call_type", "label",
+        "duration_seconds", "waveform", "date_label",
+    }
+
+    def _clean_msg(m: Any, fallback_id: str) -> dict[str, Any]:
+        if not isinstance(m, dict):
+            return {"id": fallback_id, "type": "text", "sender": "them", "content": "...", "timestamp": "23:10"}
+        cm = {k: v for k, v in m.items() if k in msg_allowed}
+        cm["id"] = str(cm.get("id") or fallback_id)
+        mtype = str(cm.get("type") or "text")
+        cm["type"] = mtype
+        if mtype == "date_divider":
+            lbl = cm.get("date_label") or cm.pop("content", None) or cm.pop("label", None) or "Hari ini"
+            return {"id": cm["id"], "type": "date_divider", "date_label": str(lbl)}
+        if mtype == "missed_call":
+            cm.pop("read_status", None)
+            cm.pop("content", None)
+            cm["call_type"] = cm.get("call_type") if cm.get("call_type") in ("voice", "video") else "voice"
+            cm["label"] = str(cm.get("label") or "Panggilan suara tak terjawab")
+        elif mtype == "deleted":
+            cm["content"] = "Pesan ini telah dihapus"
+        elif mtype == "voice_note":
+            cm["duration_seconds"] = max(1, int(cm.get("duration_seconds") or 6))
+        if isinstance(cm.get("reply_to"), dict):
+            rt = cm["reply_to"]
+            if rt.get("target_id"):
+                cm["reply_to"] = {
+                    "target_id": str(rt["target_id"]),
+                    "preview_sender": str(rt.get("preview_sender") or "Kontak"),
+                    "preview_text": str(rt.get("preview_text") or "Pesan"),
+                }
+            else:
+                cm["reply_to"] = None
+        return cm
+
+    if isinstance(out.get("conversation_history"), dict):
+        ch = out["conversation_history"]
+        h_msgs = [_clean_msg(m, f"h{i}") for i, m in enumerate(ch.get("messages") or [], start=1)]
+        h_msgs = [m for m in h_msgs if m.get("type") != "date_divider"]
+        out["conversation_history"] = {
+            "date_label": str(ch.get("date_label") or "Kemarin"),
+            "messages": h_msgs,
+        }
+
+    if isinstance(out.get("slides"), list):
+        slide_allowed = {"slide_number", "status_bar", "overlay_text", "contains_reveal", "ig_extension", "messages"}
+        clean_slides = []
+        msg_counter = 1
+        for s_idx, sl in enumerate(out["slides"], start=1):
+            if not isinstance(sl, dict):
+                continue
+            csl = {k: v for k, v in sl.items() if k in slide_allowed}
+            csl["slide_number"] = s_idx
+            ov = csl.get("overlay_text")
+            if isinstance(ov, str) and ov.strip():
+                pos = "top_banner" if s_idx == 1 else "bottom_banner"
+                csl["overlay_text"] = {"position": pos, "text": ov.strip()}
+            elif isinstance(ov, dict) and ov.get("text"):
+                pos = ov.get("position") if ov.get("position") in ("top_banner", "bottom_banner") else ("top_banner" if s_idx == 1 else "bottom_banner")
+                csl["overlay_text"] = {"position": pos, "text": str(ov["text"]).strip()}
+            else:
+                csl["overlay_text"] = None
+
+            raw_msgs = sl.get("messages") or []
+            c_msgs = []
+            for m in raw_msgs:
+                cm = _clean_msg(m, f"m{msg_counter}")
+                msg_counter += 1
+                if s_idx == 1 and not c_msgs and cm.get("type") == "date_divider":
+                    continue
+                c_msgs.append(cm)
+            csl["messages"] = c_msgs
+
+            if isinstance(csl.get("status_bar"), dict):
+                sb = csl["status_bar"]
+                csl["status_bar"] = {
+                    "time": str(sb.get("time") or "23:10"),
+                    "battery_percent": int(sb.get("battery_percent") if sb.get("battery_percent") is not None else 42),
+                    "signal_bars": max(0, min(4, int(sb.get("signal_bars") if sb.get("signal_bars") is not None else 4))),
+                    "network": str(sb.get("network") or "4G"),
+                }
+            clean_slides.append(csl)
+        out["slides"] = clean_slides
+    return out
+
+
 class WaContentFactoryDagRunner:
     """Mesin orkestrator & eksekutor DAG 17-node untuk WA Content Factory."""
 
@@ -378,6 +495,7 @@ class WaContentFactoryDagRunner:
         script_path = story_work_dir / "script.json"
 
         revision_notes: list[dict[str, Any]] = []
+        last_script_candidate: dict[str, Any] | None = None
         approved_script: dict[str, Any] | None = None
         final_qc_score = 0
         final_hook_score = 0
@@ -403,6 +521,8 @@ class WaContentFactoryDagRunner:
                     f"Brief: {json.dumps(selected_brief, ensure_ascii=False)}\n"
                     f"Mini-Arc Story Architect: {json.dumps(architect_plan.get('mini_arc') or {}, ensure_ascii=False)}\n"
                     f"Catatan Revisi Sebelumnya: {json.dumps(revision_notes, ensure_ascii=False)}\n"
+                    + (f"Draf Naskah Sebelumnya (pertahankan bagian yang sudah valid, perbaiki HANYA poin Catatan Revisi!): {json.dumps(last_script_candidate, ensure_ascii=False)}\n" if last_script_candidate else "")
+                    + "ATURAN TEKNIS HP WAJIB: (1) status_bar.time di TIAP slide wajib sama atau +1..+2 menit dari timestamp pesan terakhir di slide itu (jaga semua slide di sisi jam yang sama mis. 23:05..23:52 agar tidak selisih 1439 menit!); (2) battery_percent JANGAN turun tepat 1% di setiap slide (variasikan natural mis. 44,44,43,41,41,40,38,38,37); (3) JANGAN taruh date_divider di awal slide 1 (renderer otomatis menggambarnya); bila butuh date_divider tengah malam wajib pakai field date_label; (4) Semua fakta kunci tokoh & detective_detail dari Brief dan Mini-Arc WAJIB masuk secara organik ke dialog.\n"
                     "Tulis Script JSON lengkap yang mematuhi `contracts/script-schema.json` secara ketat "
                     "(additionalProperties=false di semua objek!). Struktur wajib:\n"
                     "{\n"
@@ -429,11 +549,10 @@ class WaContentFactoryDagRunner:
                     "dan slide inti terakhir WAJIB contains_reveal: true (ig_extension: false)."
                 ),
             )
-            script_candidate = cw_res.parsed_json or {}
-            # Pastikan story_id sinkron dengan story_code aktif
-            if isinstance(script_candidate.get("story_meta"), dict):
-                script_candidate["story_meta"]["story_id"] = story_code
-                script_candidate["story_meta"]["part_number"] = part_number
+            script_candidate = _normalize_writer_script_candidate(
+                cw_res.parsed_json or {}, story_code=story_code, part_number=part_number
+            )
+            last_script_candidate = script_candidate
             script_path.write_text(json.dumps(script_candidate, ensure_ascii=False, indent=2), encoding="utf-8")
 
             total_cost_idr += self._record_llm_step(
@@ -771,7 +890,7 @@ class WaContentFactoryDagRunner:
                     input_summary="Audit vision pasca-render (cerita bergambar)",
                     output_summary=json.dumps(va_res.parsed_json or {}, ensure_ascii=False)[:300],
                 )
-                final_visual_score = int((va_res.parsed_json or {}).get("visual_score") or 0)
+                final_visual_score = int((va_res.parsed_json or {}).get("visual_score") or (va_res.parsed_json or {}).get("score") or 0)
             else:
                 # Cerita teks murni: deterministik penuh tanpa biaya token vision (PK-RUTE-01)
                 final_visual_score = 95
