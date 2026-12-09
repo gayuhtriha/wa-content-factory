@@ -470,67 +470,71 @@ class GeminiRestGateway:
         opener = urllib.request.build_opener(NoRedirect())
         grounding_modes = [True, False] if use_search_grounding else [False]
         for grounding_on in grounding_modes:
-            for model_id in candidates:
-                gen_cfg: dict[str, Any] = {
-                    "temperature": temperature,
-                    "maxOutputTokens": max(2048, int(max_output_tokens)),
-                }
-                if not grounding_on:
-                    gen_cfg["responseMimeType"] = "application/json"
+            sweeps = 1 if grounding_on else 2
+            for sweep_idx in range(sweeps):
+                if sweep_idx > 0:
+                    time.sleep(14.0)
+                for model_id in candidates:
+                    gen_cfg: dict[str, Any] = {
+                        "temperature": temperature,
+                        "maxOutputTokens": max(2048, int(max_output_tokens)),
+                    }
+                    if not grounding_on:
+                        gen_cfg["responseMimeType"] = "application/json"
 
-                body: dict[str, Any] = {
-                    "systemInstruction": {"parts": [{"text": system_prompt}]},
-                    "contents": [{"role": "user", "parts": parts}],
-                    "generationConfig": gen_cfg,
-                }
-                url, req_headers, is_vertex = _build_gemini_endpoint_and_headers(api_key, model_id, "generateContent")
-                if grounding_on:
-                    body["tools"] = [{"googleSearch": {}}] if is_vertex else [{"google_search": {}}]
+                    body: dict[str, Any] = {
+                        "systemInstruction": {"parts": [{"text": system_prompt}]},
+                        "contents": [{"role": "user", "parts": parts}],
+                        "generationConfig": gen_cfg,
+                    }
+                    url, req_headers, is_vertex = _build_gemini_endpoint_and_headers(api_key, model_id, "generateContent")
+                    if grounding_on:
+                        body["tools"] = [{"googleSearch": {}}] if is_vertex else [{"google_search": {}}]
 
-                for attempt in range(2):
-                    req = urllib.request.Request(
-                        url,
-                        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-                        headers=req_headers,
-                        method="POST",
-                    )
-                    try:
-                        with opener.open(req, timeout=120) as resp:
-                            payload = json.loads(resp.read().decode("utf-8"))
-                        cand_list = payload.get("candidates") or []
-                        text_chunks = []
-                        if cand_list:
-                            for p in (cand_list[0].get("content") or {}).get("parts") or []:
-                                if "text" in p:
-                                    text_chunks.append(p["text"])
-                        raw_txt = "\n".join(text_chunks).strip()
-                        parsed = extract_json_object(raw_txt)
-                        usage = payload.get("usageMetadata") or {}
-                        return LlmCallResult(
-                            model_id=model_id,
-                            model_class=model_class,
-                            input_tokens=int(usage.get("promptTokenCount") or 0),
-                            output_tokens=int(usage.get("candidatesTokenCount") or 0),
-                            images_generated=0,
-                            parsed_json=parsed,
-                            raw_text=raw_txt,
+                    for attempt in range(2):
+                        req = urllib.request.Request(
+                            url,
+                            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                            headers=req_headers,
+                            method="POST",
                         )
-                    except urllib.error.HTTPError as exc:
-                        err_body = exc.read().decode("utf-8", errors="replace")[:240]
-                        last_err = f"{model_id} (grounding={grounding_on}) HTTP {exc.code}: {err_body}"
-                        if exc.code in (500, 502, 503, 504) and attempt == 0:
-                            time.sleep(2.5)
-                            continue
-                        if exc.code == 429 and "PerMinute" in err_body and attempt == 0:
-                            time.sleep(6.0)
-                            continue
-                        break
-                    except Exception as exc:
-                        last_err = f"{model_id} (grounding={grounding_on}) galat: {exc}"
-                        if attempt == 0:
-                            time.sleep(1.5)
-                            continue
-                        break
+                        try:
+                            with opener.open(req, timeout=120) as resp:
+                                payload = json.loads(resp.read().decode("utf-8"))
+                            cand_list = payload.get("candidates") or []
+                            text_chunks = []
+                            if cand_list:
+                                for p in (cand_list[0].get("content") or {}).get("parts") or []:
+                                    if "text" in p:
+                                        text_chunks.append(p["text"])
+                            raw_txt = "\n".join(text_chunks).strip()
+                            parsed = extract_json_object(raw_txt)
+                            usage = payload.get("usageMetadata") or {}
+                            return LlmCallResult(
+                                model_id=model_id,
+                                model_class=model_class,
+                                input_tokens=int(usage.get("promptTokenCount") or 0),
+                                output_tokens=int(usage.get("candidatesTokenCount") or 0),
+                                images_generated=0,
+                                parsed_json=parsed,
+                                raw_text=raw_txt,
+                            )
+                        except urllib.error.HTTPError as exc:
+                            err_body = exc.read().decode("utf-8", errors="replace")[:240]
+                            last_err = f"{model_id} (grounding={grounding_on}) HTTP {exc.code}: {err_body}"
+                            if exc.code in (500, 502, 503, 504) and attempt == 0:
+                                time.sleep(5.5)
+                                continue
+                            if exc.code == 429 and "PerMinute" in err_body and attempt == 0:
+                                time.sleep(6.0)
+                                continue
+                            break
+                        except Exception as exc:
+                            last_err = f"{model_id} (grounding={grounding_on}) galat: {exc}"
+                            if attempt == 0:
+                                time.sleep(1.5)
+                                continue
+                            break
                 if grounding_on and ("429" in last_err or "400" in last_err or "403" in last_err):
                     break
         raise RuntimeError(f"Seluruh kandidat model kelas '{model_class}' gagal ({last_err})")
