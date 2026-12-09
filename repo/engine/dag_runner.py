@@ -93,8 +93,23 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
         sm = {k: v for k, v in out["story_meta"].items() if k in sm_allowed}
         sm["story_id"] = story_code
         sm["part_number"] = part_number
-        if sm.get("conversation_type") != "first_contact":
+        if sm.get("conversation_type") == "first_contact":
+            if not sm.get("first_contact_reason"):
+                sm["first_contact_reason"] = "Nomor asing atau kontak baru menghubungi mendadak terkait kejadian malam ini"
+            if not isinstance(out.get("conversation_history"), dict) or not (out["conversation_history"].get("messages")):
+                out.pop("conversation_history", None)
+        else:
+            sm["conversation_type"] = "established"
             sm.pop("first_contact_reason", None)
+            if not isinstance(out.get("conversation_history"), dict) or not (out["conversation_history"].get("messages")):
+                out["conversation_history"] = {
+                    "date_label": "Kemarin",
+                    "messages": [
+                        {"id": "h1", "type": "text", "sender": "them", "content": "besok jadwal sore aman kan", "timestamp": "16:40"},
+                        {"id": "h2", "type": "text", "sender": "me", "content": "aman, kyk biasa aja", "timestamp": "16:42", "read_status": "read"},
+                        {"id": "h3", "type": "text", "sender": "them", "content": "oke sip makasih ya", "timestamp": "16:44"},
+                    ],
+                }
         out["story_meta"] = sm
 
     if isinstance(out.get("device_config"), dict):
@@ -150,6 +165,8 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
                 }
             else:
                 cm["reply_to"] = None
+        if mtype == "text" and isinstance(cm.get("content"), str):
+            cm["content"] = cm["content"].replace("!?!", "?").replace("!!", "!")
         return cm
 
     if isinstance(out.get("conversation_history"), dict):
@@ -799,13 +816,15 @@ class WaContentFactoryDagRunner:
             )
 
             qg_data = qg_res.parsed_json or {}
-            comps = qg_data.get("components") or {}
+            comps = qg_data.get("components") or qg_data.get("breakdown") or qg_data.get("scores") or {}
             c_bahasa = int(comps.get("bahasa") or 0)
-            c_teknis = int(comps.get("teknis_hp") or 0)
+            c_teknis = int(comps.get("teknis_hp") or comps.get("teknis") or 0)
             c_retensi = int(comps.get("retensi") or 0)
-            total_sc = int(qg_data.get("total_score") or 0)
+            total_sc = int(qg_data.get("total_score") or qg_data.get("score") or qg_data.get("overall_score") or 0)
+            raw_dec = str(qg_data.get("decision") or qg_data.get("status") or qg_data.get("verdict") or "").upper()
+            qg_data["decision"] = "APPROVED" if raw_dec in ("APPROVED", "PASS", "LOLOS", "PASSED") else ("REJECTED" if raw_dec else "REJECTED")
             hook_obj = qg_data.get("hook_qc") or {}
-            hook_sc = int(hook_obj.get("score") or 0)
+            hook_sc = int(hook_obj.get("score") if isinstance(hook_obj, dict) else (hook_obj or 0))
 
             self.repo.merge_qc_note(
                 story_uuid,

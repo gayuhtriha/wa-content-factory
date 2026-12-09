@@ -52,12 +52,13 @@ BROWSER_UA = (
 
 # Kata kunci yang menandakan lukisan/cetakan sejarah/buku/peta agar ditolak 100% di fallback kamera
 NON_PHOTO_BANNED_WORDS = (
-    "16", "17", "18", "190", "191", "192", "193", "194", "195", "196", "197", "198",
     "engraving", "drawing", "illustration", "painting", "magazine", "newspaper", "book",
     "manuscript", "map", "diagram", "chart", "poster", "cartoon", "comic", "sketch",
     "lithograph", "woodcut", "etching", "statue", "sculpture", "coin", "stamp", "herbarium",
     "historical", "century", "victorian", "colonial", "portrait_of", "coat_of_arms", "logo",
+    "scan", "document", "page_", "plate_", "archive_of", "westminster", "museum",
 )
+HISTORICAL_YEAR_RE = re.compile(r"\b(14\d{2}|15\d{2}|16\d{2}|17\d{2}|18\d{2}|19[0-9]\d)\b")
 
 ID_VISUAL_KEYWORDS: list[tuple[str, str]] = [
     ("koridor", "modern building hallway interior"),
@@ -285,7 +286,7 @@ def _try_aihorde_free(concise_prompt: str, width: int, height: int) -> bytes | N
             "width": 512,
             "height": 512,
             "steps": 20,
-            "cfg_scale": 7,
+            "cfg_scale": 7.5,
             "n": 1,
         },
         "nsfw": False,
@@ -351,10 +352,45 @@ def _build_wikimedia_queries(prompt_text: str, is_avatar: bool) -> list[str]:
     return matched
 
 
+def _try_openverse_flickr_camera_free(prompt_text: str, width: int, height: int, seed: int, is_avatar: bool) -> bytes | None:
+    """Layer Gratis Foto Kamera Nyata: Openverse Public Flickr Photographs ($0, foto kamera modern)."""
+    queries = _build_wikimedia_queries(prompt_text, is_avatar=is_avatar)
+    for q in queries:
+        params = urllib.parse.urlencode({"q": q, "source": "flickr", "extension": "jpg", "page_size": "12"})
+        url = f"https://api.openverse.org/v1/images/?{params}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}, method="GET")
+            with urllib.request.urlopen(req, timeout=16) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            results = list(data.get("results") or [])
+            if not results:
+                continue
+            ordered = results[seed % len(results):] + results[:seed % len(results)]
+            for item in ordered[:5]:
+                t_low = str(item.get("title") or "").lower()
+                if any(bw in t_low for bw in NON_PHOTO_BANNED_WORDS) or HISTORICAL_YEAR_RE.search(t_low):
+                    continue
+                for u_cand in (item.get("url"), item.get("thumbnail")):
+                    if not u_cand:
+                        continue
+                    try:
+                        ireq = urllib.request.Request(u_cand, headers={"User-Agent": BROWSER_UA}, method="GET")
+                        with urllib.request.urlopen(ireq, timeout=16) as ir:
+                            raw = ir.read()
+                        valid = _validate_and_normalize_photo_bytes(raw, width, height, darken_slightly=not is_avatar)
+                        if valid:
+                            return valid
+                    except Exception:
+                        continue
+        except Exception:
+            continue
+    return None
+
+
 def _is_modern_camera_wikimedia_page(pg: dict[str, Any]) -> tuple[bool, str | None]:
-    """Pastikan berkas Wikimedia adalah FOTO KAMERA MODERN (2015-2026), BUKAN cetakan/lukisan/buku arsip."""
+    """Pastikan berkas Wikimedia adalah FOTO KAMERA MODERN (2010-2029), BUKAN cetakan/lukisan/buku arsip."""
     title = str(pg.get("title") or "").lower()
-    if any(bw in title for bw in NON_PHOTO_BANNED_WORDS):
+    if any(bw in title for bw in NON_PHOTO_BANNED_WORDS) or HISTORICAL_YEAR_RE.search(title):
         return False, None
     if not (title.endswith(".jpg") or title.endswith(".jpeg")):
         return False, None
@@ -374,8 +410,9 @@ def _is_modern_camera_wikimedia_page(pg: dict[str, Any]) -> tuple[bool, str | No
 
     if any(bw in desc_raw or bw in cats_raw for bw in NON_PHOTO_BANNED_WORDS):
         return False, None
-    # Wajib memiliki tahun pemotretan kamera modern 2015..2029
-    m_yr = re.search(r"\b(201[5-9]|202[0-9])\b", dt_raw)
+    if HISTORICAL_YEAR_RE.search(desc_raw):
+        return False, None
+    m_yr = re.search(r"\b(201[0-9]|202[0-9])\b", dt_raw)
     if not m_yr:
         return False, None
 
@@ -611,6 +648,7 @@ class GeminiRestGateway:
             ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed)),
             ("pollinations-flux-free", lambda: _try_pollinations_flux_free(concise, width, height, seed)),
             ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
+            ("openverse-flickr-camera-free", lambda: _try_openverse_flickr_camera_free(prompt, width, height, seed, is_avatar)),
             ("wikimedia-exif-camera-free", lambda: _try_wikimedia_modern_camera_free(prompt, width, height, seed, is_avatar)),
         ]
         for provider_id, fn in free_chain:
