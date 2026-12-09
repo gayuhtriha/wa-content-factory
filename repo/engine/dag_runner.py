@@ -339,17 +339,17 @@ class WaContentFactoryDagRunner:
             {},
         )
         rel = str(them_char.get("relationship") or "kenalan sehari-hari")
-        avatar_prompt = (
-            "Scene: Casual everyday Indonesian WhatsApp profile picture for "
-            f"{contact_name} ({rel}), natural candid non-studio smartphone photo — everyday Indonesian "
-            "lifestyle subject such as parked scooter at dusk, iced coffee cup on table, neighborhood cat, "
-            "or candid back-three-quarter casual outdoor snapshot in natural lighting, authentic mobile compression"
+        raw_av_brief = (
+            f"Foto profil WhatsApp kasual orang Indonesia sehari-hari untuk tokoh {contact_name} ({rel}): "
+            "potret candid non-studio alami di lingkungan keseharian Indonesia (teras, kafe lokal, kantor, "
+            "motor terparkir sore hari, atau aktivitas hobi kasual), pencahayaan alami tanpa polesan AI"
         )
+        av_plan = self.llm.plan_adaptive_camera_shot(raw_av_brief, is_avatar=True)
         res = self.llm.generate_evidence_image(
-            prompt=avatar_prompt,
+            prompt=f"Scene: {av_plan['english_camera_scene']}",
             out_path=avatar_local,
-            width=512,
-            height=512,
+            width=768,
+            height=768,
             is_avatar=True,
         )
         if not self.dry_run and not self.repo.is_offline and avatar_local.is_file():
@@ -596,6 +596,7 @@ class WaContentFactoryDagRunner:
         used_writer_revisions = 0
         used_render_retries = 0
         evidence_map: dict[str, str] = {}
+        camera_grades_map: dict[str, str] = {}
         avatar_path_cached: str | None = None
         evidence_future_done = False
 
@@ -742,40 +743,57 @@ class WaContentFactoryDagRunner:
                 if evidence_future_done:
                     return evidence_map, av_path, calls
 
-                # 2) Foto bukti di dalam bubble chat (maks 2 foto per cerita)
-                image_msgs: list[dict[str, Any]] = []
+                # 2) Foto bukti di dalam bubble chat (adaptif sesuai konteks dialog slide + kompresi WA 2-tahap)
+                image_entries: list[tuple[dict[str, Any], str]] = []
                 for sl in script_candidate.get("slides") or []:
-                    for m in sl.get("messages") or []:
+                    sl_msgs = sl.get("messages") or []
+                    sl_ctx = " | ".join(
+                        f"{x.get('sender', '')}: {x.get('content') or x.get('caption') or ''}"
+                        for x in sl_msgs if isinstance(x, dict)
+                    )
+                    for m in sl_msgs:
                         if m.get("type") == "image" and m.get("image_id"):
-                            image_msgs.append(m)
-                image_msgs = image_msgs[:max_images]
+                            image_entries.append((m, sl_ctx))
+                image_entries = image_entries[:max_images]
                 local_map: dict[str, str] = {}
-                for im in image_msgs:
+                local_grades: dict[str, str] = {}
+                for im, sl_ctx in image_entries:
                     img_id = str(im["image_id"])
                     scene_brief = str(im.get("image_brief_id") or "")
+                    shot_plan = self.llm.plan_adaptive_camera_shot(
+                        scene_brief,
+                        surrounding_dialogue=sl_ctx,
+                        is_avatar=False,
+                        niche=niche_val,
+                    )
+                    cam_grade = shot_plan["camera_grade"]
+                    en_scene = shot_plan["english_camera_scene"]
+                    local_grades[img_id] = cam_grade
                     full_prompt = (
                         f"{ve_charter[:750]}\n\n"
-                        "Candid modern Indonesian smartphone camera photo, clean modern mobile ISP clarity (zero heavy static noise), "
-                        f"subtle natural handheld motion blur / shutter lag, slightly off-center casual angle, realistic ambient lighting, zero studio bokeh. Scene: {scene_brief}"
+                        "Unedited 24mm Indonesian smartphone camera photo, deep depth of field (zero fake DSLR bokeh), "
+                        f"adaptive camera physics={cam_grade}, authentic physical textures. Scene: {en_scene}"
                     )
                     out_img = story_work_dir / "evidence" / f"{img_id}.jpg"
                     try:
                         img_res = self.llm.generate_evidence_image(
                             prompt=full_prompt,
                             out_path=out_img,
-                            width=768,
-                            height=1024,
+                            width=896,
+                            height=1152,
                             is_avatar=False,
                         )
-                        calls.append((img_res, f"visual-evidence:{img_id}"))
+                        calls.append((img_res, f"visual-evidence:{img_id}:grade={cam_grade}"))
                     except Exception:
                         if self.dry_run or profile == "SIMULASI":
                             fb_gw = OfflineFixtureGateway()
                             img_res = fb_gw.generate_evidence_image(prompt=full_prompt, out_path=out_img)
-                            calls.append((img_res, f"visual-evidence-sim:{img_id}"))
+                            calls.append((img_res, f"visual-evidence-sim:{img_id}:grade={cam_grade}"))
                         else:
                             raise
                     local_map[img_id] = str(out_img)
+                if local_grades:
+                    camera_grades_map.update(local_grades)
                 return local_map, av_path, calls
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -930,7 +948,9 @@ class WaContentFactoryDagRunner:
         final_visual_score = 0
         render_out_root = self.work_dir / "rendered"
         story_render_dir = render_out_root / f"{story_code}_Part{part_number}"
-        render_images_payload = dict(evidence_map)
+        render_images_payload: dict[str, Any] = dict(evidence_map)
+        if camera_grades_map:
+            render_images_payload["__camera_grades__"] = dict(camera_grades_map)
         if avatar_path_cached:
             render_images_payload["__contact_avatar__"] = avatar_path_cached
 

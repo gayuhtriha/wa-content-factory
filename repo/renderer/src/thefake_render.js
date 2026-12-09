@@ -106,10 +106,15 @@ async function prepareAvatarDataUris(script, images) {
   }
 
   try {
-    const jpg = await sharp(rawAvatar)
+    // 2-tahap kompresi avatar WhatsApp asli: foto kamera -> re-encode thumbnail profil WA (320x320, 4:2:0 q78)
+    const camAvatarJpg = await sharp(rawAvatar)
       .rotate()
-      .resize({ width: 320, height: 320, fit: 'cover', position: 'attention', kernel: sharp.kernel.lanczos3 })
-      .jpeg({ quality: 86, chromaSubsampling: '4:4:4' })
+      .resize({ width: 640, height: 640, fit: 'cover', position: 'attention', kernel: sharp.kernel.lanczos3 })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    const jpg = await sharp(camAvatarJpg)
+      .resize({ width: 320, height: 320, fit: 'cover', kernel: sharp.kernel.lanczos3 })
+      .jpeg({ quality: 78, chromaSubsampling: '4:2:0' })
       .toBuffer();
     return {
       contactAvatar: 'data:image/jpeg;base64,' + jpg.toString('base64'),
@@ -153,8 +158,104 @@ async function makeRealisticRoomEvidenceBuffer() {
     .toBuffer();
 }
 
+async function applyAdaptivePhoneAndWhatsAppPipeline(rawBuffer, cameraGrade) {
+  const grade = String(cameraGrade || 'clear_handheld').toLowerCase();
+  // Tahap 1: Fisika optik kamera HP adaptif sesuai konteks adegan di skrip (tidak kaku!)
+  let cameraStagePng;
+  let cameraJpegQ = 90;
+  let waJpegQ = 75;
+  let waMaxEdge = 1280;
+
+  if (grade === 'dim_lowlight_zoom') {
+    // Konteks gelap/temaram/CCTV/digital pinch-zoom jarak jauh: resolusi optik sedikit lunak + shutter drag + luma sensor halus
+    const softZoom = await sharp(rawBuffer)
+      .rotate()
+      .resize({ width: 680, height: 680, fit: 'inside', withoutEnlargement: true })
+      .png()
+      .toBuffer();
+    const up = await sharp(softZoom)
+      .resize({ width: 980, height: 980, fit: 'inside', kernel: sharp.kernel.cubic })
+      .convolve({
+        width: 5,
+        height: 5,
+        kernel: [
+          0.05, 0.00, 0.00, 0.00, 0.00,
+          0.00, 0.16, 0.04, 0.00, 0.00,
+          0.00, 0.04, 0.42, 0.04, 0.00,
+          0.00, 0.00, 0.04, 0.16, 0.00,
+          0.00, 0.00, 0.00, 0.00, 0.05,
+        ],
+      })
+      .png()
+      .toBuffer();
+    const m = await sharp(up).metadata();
+    const lumaGrain = await sharp(makeNoiseRaw(m.width || 720, m.height || 960, 10), {
+      raw: { width: m.width || 720, height: m.height || 960, channels: 4 },
+    }).png().toBuffer();
+    cameraStagePng = await sharp(up).composite([{ input: lumaGrain, blend: 'over' }]).png().toBuffer();
+    cameraJpegQ = 83;
+    waJpegQ = 69;
+    waMaxEdge = 1080;
+  } else if (grade === 'hurried_motion') {
+    // Konteks memotret diam-diam / sambil jalan / panik / mengintip: sensor HP modern tetap jernih namun ada directional motion blur tangan
+    const base = await sharp(rawBuffer)
+      .rotate()
+      .resize({ width: 1152, height: 1152, fit: 'inside', withoutEnlargement: true, kernel: sharp.kernel.lanczos3 })
+      .convolve({
+        width: 5,
+        height: 5,
+        kernel: [
+          0.06, 0.00, 0.00, 0.00, 0.00,
+          0.00, 0.17, 0.03, 0.00, 0.00,
+          0.00, 0.03, 0.42, 0.03, 0.00,
+          0.00, 0.00, 0.03, 0.17, 0.00,
+          0.00, 0.00, 0.00, 0.00, 0.06,
+        ],
+      })
+      .png()
+      .toBuffer();
+    const m = await sharp(base).metadata();
+    const microGrain = await sharp(makeNoiseRaw(m.width || 864, m.height || 1152, 5), {
+      raw: { width: m.width || 864, height: m.height || 1152, channels: 4 },
+    }).png().toBuffer();
+    cameraStagePng = await sharp(base).composite([{ input: microGrain, blend: 'over' }]).png().toBuffer();
+    cameraJpegQ = 87;
+    waJpegQ = 72;
+    waMaxEdge = 1152;
+  } else {
+    // Konteks terang / memotret barang, struk, meja, dokumen, layar dari dekat (`clear_handheld`): tajam kamera HP modern + micro-handshake tipis
+    cameraStagePng = await sharp(rawBuffer)
+      .rotate()
+      .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true, kernel: sharp.kernel.lanczos3 })
+      .convolve({
+        width: 3,
+        height: 3,
+        kernel: [
+          0.06, 0.00, 0.00,
+          0.00, 0.88, 0.00,
+          0.00, 0.00, 0.06,
+        ],
+      })
+      .png()
+      .toBuffer();
+    cameraJpegQ = 91;
+    waJpegQ = 75;
+    waMaxEdge = 1280;
+  }
+
+  // Tahap 2 (WAJIB): Simulasi kuantisasi ganda pengiriman WhatsApp Standard (Camera JPEG -> WA Media Encoder 4:2:0)
+  const phoneOriginalJpeg = await sharp(cameraStagePng)
+    .jpeg({ quality: cameraJpegQ, chromaSubsampling: '4:2:0' })
+    .toBuffer();
+  return sharp(phoneOriginalJpeg)
+    .resize({ width: waMaxEdge, height: waMaxEdge, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: waJpegQ, chromaSubsampling: '4:2:0' })
+    .toBuffer();
+}
+
 async function prepareEvidenceDataUris(script, images, allowPlaceholders) {
   const imageMap = images || {};
+  const gradeMap = (imageMap && typeof imageMap.__camera_grades__ === 'object' && imageMap.__camera_grades__) || {};
   const ids = new Set();
   for (const sl of (script && script.slides) || []) {
     for (const m of sl.messages || []) {
@@ -170,25 +271,7 @@ async function prepareEvidenceDataUris(script, images, allowPlaceholders) {
       }
       raw = await makeRealisticRoomEvidenceBuffer();
     }
-    // Estetika kamera HP modern: sensor ISP bersih (tanpa bintik noise burik), sedikit directional
-    // handheld shutter motion blur (~1.3px goyangan pergelangan tangan saat memotret tergesa) + JPEG q83 WA standar
-    const motionKernel = {
-      width: 5,
-      height: 5,
-      kernel: [
-        0.03, 0.00, 0.00, 0.00, 0.00,
-        0.00, 0.13, 0.02, 0.00, 0.00,
-        0.00, 0.02, 0.60, 0.02, 0.00,
-        0.00, 0.00, 0.02, 0.13, 0.00,
-        0.00, 0.00, 0.00, 0.00, 0.03,
-      ],
-    };
-    const processed = await sharp(raw)
-      .rotate()
-      .resize({ width: 1152, height: 1152, fit: 'inside', withoutEnlargement: true, kernel: sharp.kernel.lanczos3 })
-      .convolve(motionKernel)
-      .jpeg({ quality: EVIDENCE_JPEG_QUALITY, chromaSubsampling: '4:2:0' })
-      .toBuffer();
+    const processed = await applyAdaptivePhoneAndWhatsAppPipeline(raw, gradeMap[imageId]);
     dataUris[imageId] = 'data:image/jpeg;base64,' + processed.toString('base64');
   }
   return dataUris;

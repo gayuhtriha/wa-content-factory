@@ -131,17 +131,21 @@ def extract_json_object(text: str) -> dict[str, Any]:
 def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> str:
     txt = str(full_prompt or "").strip()
     m = re.search(r"Scene:\s*(.+)$", txt, flags=re.S | re.I)
-    core = m.group(1).strip() if m else txt[-220:].strip()
-    core = re.sub(r"\s+", " ", core)[:200]
+    core = m.group(1).strip() if m else txt[-420:].strip()
+    core = re.sub(r"\s+", " ", core)[:420]
     if is_avatar:
         return (
-            f"Realistic candid smartphone photo in Indonesia, natural ambient light, "
-            f"everyday non-studio WhatsApp profile picture, no text, no watermark: {core}"
+            "Authentic unretouched Indonesian smartphone photo, 26mm mobile camera lens, deep depth of field "
+            "(background completely in natural focus, zero fake DSLR bokeh), real natural skin texture or everyday "
+            "Indonesian street/cafe/home environment, natural ambient light, unposed candid framing, "
+            f"zero studio backdrop, zero AI airbrushing, no text, no watermark: {core}"
         )
     return (
-        f"Candid modern smartphone photo in Indonesia, clean modern mobile camera sensor clarity (not grainy or pixelated), "
-        f"subtle natural handheld motion blur from hasty one-handed capture, slightly off-level casual angle, "
-        f"realistic indoor fluorescent/LED or night ambient lighting, no studio bokeh, no text, no watermark: {core}"
+        "Unedited raw smartphone camera photograph taken in Indonesia, 24mm wide-angle mobile lens, "
+        "deep depth of field f/8 equivalent where foreground and background stay in real optical focus "
+        "(zero fake creamy DSLR bokeh), authentic lived-in Indonesian physical textures and materials, "
+        "natural mobile HDR tone mapping, zero cinematic color grading, zero CGI smoothness, no text, "
+        f"no watermark: {core}"
     )
 
 
@@ -195,10 +199,11 @@ def _try_hf_flux_schnell_free(concise_prompt: str, width: int, height: int, seed
     spaces = [
         "https://black-forest-labs-flux-1-schnell.hf.space",
     ]
-    for base in spaces:
+    for steps_try in (8, 4):
+      for base in spaces:
         for prefix in ("/gradio_api", ""):
             call_url = f"{base}{prefix}/call/infer"
-            payload = {"data": [concise_prompt, int(seed % 2147483647), False, gw, gh, 4]}
+            payload = {"data": [concise_prompt, int(seed % 2147483647), False, gw, gh, steps_try]}
             req = urllib.request.Request(
                 call_url,
                 data=json.dumps(payload).encode("utf-8"),
@@ -577,6 +582,58 @@ class GeminiRestGateway:
                     break
         raise RuntimeError(f"Seluruh kandidat model kelas '{model_class}' gagal ({last_err})")
 
+    def plan_adaptive_camera_shot(
+        self,
+        raw_scene: str,
+        *,
+        surrounding_dialogue: str = "",
+        is_avatar: bool = False,
+        niche: str = "drama_detektif",
+    ) -> dict[str, str]:
+        """Rancang prompt kamera HP 24mm hiper-realistis bahasa Inggris + pilih camera_grade adaptif sesuai konteks skrip."""
+        default_grade = "clear_handheld"
+        low = f"{raw_scene} {surrounding_dialogue}".lower()
+        if any(k in low for k in ("gelap", "temaram", "remang", "malam", "mati lampu", "cctv", "zoom", "jauh", "bayangan", "lorong")):
+            default_grade = "dim_lowlight_zoom"
+        elif any(k in low for k in ("diam-diam", "diem2", "ngintip", "sembunyi", "parkir", "jalan", "buru", "panik", "gemetar", "kabur")):
+            default_grade = "hurried_motion"
+
+        try:
+            res = self.generate_json(
+                model_class="flash-lite",
+                system_prompt=(
+                    "You are an expert forensic smartphone photography director in Indonesia. "
+                    "Read the raw scene brief and surrounding WhatsApp chat dialogue, then: "
+                    "1) Choose `camera_grade` dynamically matching the story context (DO NOT be rigid): "
+                    "   - `clear_handheld`: indoor/daylight close-or-medium shot taken calmly (receipt, object on table, phone/laptop screen, parcel, room in normal light) -> crisp modern phone camera clarity. "
+                    "   - `hurried_motion`: covert/stealth snapshot taken secretly or hastily while walking, peeking from behind door/car/cafe table, or trembling -> candid tilted angle with natural wrist motion blur. "
+                    "   - `dim_lowlight_zoom`: dark/dim room, late-night street/corridor, CCTV monitor, or distant digital pinch-zoom shot -> moody dim lighting, slight low-light softness/blur fitting the dark/zoomed context. "
+                    "2) Write `english_camera_scene` (50-75 words) as a hyper-realistic real-world 24mm smartphone photograph in Indonesia: "
+                    "   - Enforce smartphone optics: 24mm mobile lens, deep depth of field (background stays in realistic focus, NEVER fake creamy DSLR bokeh!). "
+                    "   - Describe tangible Indonesian everyday materials & micro-clutter (40x40cm ceramic floor tiles with grey grout, painted cement walls, local wall switch, cables, sandals, HPL desk, plastic chair, rolling door, tropical asphalt, local signage/packaging without legible gibberish text). "
+                    "   - Match the lighting & blur strictly to the chosen `camera_grade`. "
+                    "   - NEVER use AI art buzzwords (cinematic, masterpiece, 8k, dramatic, bokeh, studio lighting). "
+                    "Output JSON: {\"camera_grade\": \"clear_handheld\"|\"hurried_motion\"|\"dim_lowlight_zoom\", \"english_camera_scene\": \"...\"}"
+                ),
+                user_prompt=(
+                    f"Mode: {'WhatsApp profile avatar' if is_avatar else 'WhatsApp chat evidence photo'} ({niche})\n"
+                    f"Raw scene brief: {raw_scene}\n"
+                    f"Surrounding chat context: {surrounding_dialogue[:500]}"
+                ),
+                temperature=0.35,
+                max_output_tokens=512,
+            )
+            parsed = res.parsed_json or {}
+            grade = str(parsed.get("camera_grade") or default_grade).strip().lower()
+            if grade not in ("clear_handheld", "hurried_motion", "dim_lowlight_zoom"):
+                grade = default_grade
+            en = str(parsed.get("english_camera_scene") or "").strip()
+            if len(en) >= 25:
+                return {"camera_grade": "clear_handheld" if is_avatar else grade, "english_camera_scene": en}
+        except Exception:
+            pass
+        return {"camera_grade": "clear_handheld" if is_avatar else default_grade, "english_camera_scene": raw_scene}
+
     def generate_evidence_image(
         self,
         *,
@@ -860,6 +917,16 @@ class OfflineFixtureGateway:
             parsed_json={"ok": True},
             raw_text="{}",
         )
+
+    def plan_adaptive_camera_shot(
+        self,
+        raw_scene: str,
+        *,
+        surrounding_dialogue: str = "",
+        is_avatar: bool = False,
+        niche: str = "drama_detektif",
+    ) -> dict[str, str]:
+        return {"camera_grade": "clear_handheld", "english_camera_scene": raw_scene}
 
     def generate_evidence_image(
         self,
