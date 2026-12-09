@@ -1,0 +1,19 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 200 OK
+Date: Sat, 05 Dec 2026 16:45:17 GMT
+alt-svc: h3=":443"; ma=86400
+CF-RAY: a65485352db7e1a9-ORD
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+access-control-allow-headers: apikey,authorization
+access-control-allow-methods: GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS,TRACE,CONNECT
+access-control-max-age: 3600
+sb-gateway-version: 1
+sb-project-ref: kjnjwgteeubcljjcjbiw
+sb-request-id: 01a24718-7d44-701a-af24-7abeeafd3dc8
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+set-cookie: __cf_bm=UI2JmFr9JhQNgT3MEFINa0DGFTixLn5T7AnfF9zPKCo-1796489116.9913187-1.0.1.1-pETjkr6Q.BPN7DHiTwLciwyQPAFxlkXjETWbjIEIbIotQ5cfCIkW6RRT2eJEQ_ZAO3WSFyulEHeQnv7U.Q_wEnbVnAIOaoqiBY9hNFcqGXlWWt0L3Kt8Wzkug60hmen8; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=supabase.co; Expires=Sat, 05 Dec 2026 17:15:17 GMT
+Server: cloudflare
+Content-Length: 0
+

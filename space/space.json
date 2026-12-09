@@ -1,0 +1,8 @@
+{
+  "runtime": "static",
+  "platformVersion": 15,
+  "entry": "index.html",
+  "name": "Gayuh's Automated Multi-Agent Content Creator — Mission Control",
+  "slug": "wa-content-factory-mission-control",
+  "managedCronJobs": []
+}

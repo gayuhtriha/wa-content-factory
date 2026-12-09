@@ -1,0 +1,9 @@
+.env
+.env.*
+repo/.env
+repo/.env.*
+**/node_modules/
+**/__pycache__/
+.wrangler/
+*.pyc
+repo/output/runtime/

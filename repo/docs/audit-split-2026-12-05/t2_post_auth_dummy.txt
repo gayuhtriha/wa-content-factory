@@ -1,0 +1,28 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 400 Bad Request
+Date: Sat, 05 Dec 2026 16:45:16 GMT
+Content-Type: application/json
+alt-svc: h3=":443"; ma=86400
+set-cookie: __cf_bm=fQUWIOeMj9ZHx1o1_ZqDXjEytkPnmMvwK1YKwvRSlzY-1796489115.2522366-1.0.1.1-0sj7YyqWZplJd5cuY.qLUWikWXwD0_e3qnovajF1bA_WVlIFZ5UYdWeLElDOtTnny_qAiUtDLlbfmfeRmLu_rPYQJCgJ6NYnD_vgzT9xiNjVTqBEXeQQGmlCzhVUtZyk; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=supabase.co; Expires=Sat, 05 Dec 2026 17:15:16 GMT
+CF-Ray: a654852a5dc56191-ORD
+CF-Cache-Status: DYNAMIC
+Access-Control-Allow-Origin: https://gayuh-mission-control.pages.dev
+Server: cloudflare
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+Vary: Origin
+X-Content-Type-Options: nosniff
+access-control-allow-credentials: true
+access-control-expose-headers: X-Total-Count, Link, X-Supabase-Api-Version
+sb-envoy-config-version: E:2026-11-13
+sb-gateway-version: 1
+sb-jwt-alg: HS256
+sb-jwt-iss: supabase
+sb-project-ref: kjnjwgteeubcljjcjbiw
+sb-request-id: 01a24718-767e-752d-b608-d8d5875d0177
+x-envoy-attempt-count: 1
+x-envoy-upstream-service-time: 203
+x-sb-error-code: invalid_credentials
+Content-Length: 81
+
+{"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials"}

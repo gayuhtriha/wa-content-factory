@@ -1,0 +1,394 @@
+LAPORAN AUDIT — ARSITEKTUR SPLIT
+Backend di Muse AI + Frontend Mission Control v16.1 di Cloudflare Pages
+Tanggal: 5 Desember 2026, 23:49 WIB
+Rantai delegasi: TRI -> Muse -> Koordinator Audit -> Agen R&D (pemilik) + Frontend QA + Computation/Verification Gate
+Mode: INVESTIGASI — tidak ada kode diubah, tidak ada Space diterbitkan ulang, Gelombang 3B ditahan.
+Pelacak: docs/FASE3_GELOMBANG_3A_STATE.json (bagian tindak_lanjut_audit_split; Gelombang 3A tetap 5/5 DONE)
+Log mentah: docs/audit-split-2026-12-05/ (8 berkas)
+
+================================================================================
+VONIS AKHIR: BISA DENGAN SYARAT
+================================================================================
+
+Skema ini bisa dijalankan — frontend di Pages dan jalur jaringan ke Supabase
+terbukti bisa — tetapi separuh "backend" (eksekusi) hari ini belum ada
+mekanismenya, dan harus dibangun sebagai pekerja berbasis jadwal berkala
+(cron), bukan program yang hidup terus (daemon). Bukan BISA PENUH karena
+eksekusi backend belum ada dan respons mendekati seketika tidak dipenuhi
+mekanisme terdokumentasi mana pun.
+
+================================================================================
+1. KEMANDIRIAN BUNDAL STATIS v16.1: MANDIRI
+================================================================================
+
+- index.html (696 baris) hanya merujuk ke assets/ — 6 script assets/js/*,
+  assets/styles.css, assets/icon.webp. Tidak ada referensi ke js/ root di
+  berkas yang disajikan; js/ root dan styles.css root terbukti cermin basi.
+- space.json: {"runtime":"static","platformVersion":15,"entry":"index.html",
+  "managedCronJobs":[]}.
+- 0 ketergantungan Muse/CVM: tidak ada window.parent, postMessage,
+  import/export, type="module", service worker, atau manifest. Tidak ada
+  path absolut. Satu-satunya penyebutan CVM adalah cek QA yang menerima mode
+  STATIC atau CVM_BUNDLE sebagai sah — itu deteksi, bukan dependensi.
+- Satu-satunya dependensi eksternal: Google Fonts. Dampak kosmetik saja
+  (ada font cadangan sistem). 100% tanpa pihak ketiga hanya bila font
+  di-self-host (opsional).
+- localStorage dipakai untuk 3 kunci saja (mc-mode, mc-supabase-session,
+  mc-supabase-config-override) — semuanya bekerja normal di Pages karena
+  penyimpanan itu milik origin halaman. Konsekuensi: origin Pages berbeda
+  dari origin Muse, jadi admin harus login ulang dan mengisi ulang override
+  di Pages; tidak ada yang ikut pindah. Semua akses dibungkus try/catch.
+- Keamanan bundel — LULUS: 0 rahasia server ikut terbawa; eyJ muncul tepat
+  1 kali (index.html:688, kunci publik anon di titik tanamnya).
+- KOREKSI PENTING: angka "RLS 33/33" BUKAN jumlah policy. Faktanya ada
+  7 policy, semuanya hanya-baca untuk akun yang sudah login (anon mendapat
+  0 baris; tulis hanya lewat 4 RPC). "33/33" adalah hasil skrip uji
+  keamanan — 33 cek lulus. Pernyataan yang benar: 7 policy hanya-baca +
+  4 RPC, terverifikasi oleh 33 cek keamanan yang lulus semua.
+- Catatan keamanan: token sesi Admin tersimpan polos di penyimpanan lokal
+  browser (access_token, refresh_token, expires_at, email; kata sandi tidak
+  pernah disimpan). Berlaku sama di Muse maupun Pages — bukan risiko baru
+  dari pemindahan, tapi dicatat sebagai batasan.
+
+================================================================================
+2. UJI EMPIRIS CORS & AUTH DARI ORIGIN *.pages.dev: TERBUKTI
+================================================================================
+
+Uji HTTP nyata (curl -i) dari workspace, 5 Des 2026 23:45 WIB,
+Origin https://gayuh-mission-control.pages.dev. Kunci anon dibaca dari
+titik tanam ke variabel shell (nilai tidak pernah dicetak).
+
+- OPTIONS preflight /auth/v1/token?grant_type=password: 200,
+  Allow-Origin: *, allow-headers: apikey,authorization,content-type,
+  allow-methods: GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS,TRACE,CONNECT,
+  max-age: 3600.
+- POST login kredensial DUMMY: 400 invalid_credentials — endpoint merespons
+  normal; Allow-Origin menggemakan origin persis + allow-credentials: true.
+  Login Admin dari Pages TIDAK diblokir CORS.
+- OPTIONS preflight /rest/v1/system_config: 200, Allow-Origin: *.
+- GET /rest/v1/system_config?select=id&limit=1: 200, Allow-Origin
+  menggemakan origin, body [] (0 baris — itu RLS, bukan CORS).
+- OPTIONS preflight /rest/v1/rpc/rpc_toggle_autopilot: 200, Allow-Origin: *.
+- POST RPC dengan apikey saja, body {}: 404 PGRST202 — fungsi tanpa
+  parameter tidak ditemukan di cache skema; guard belum terbukti live
+  (lihat bawah). Tidak ada perubahan state.
+- GET /rest/v1/: 401 "Only the service_role API key can be used" — wajar;
+  CORS tetap *.
+- GET view v_token_cost_summary_idr: 200, Allow-Origin menggemakan origin,
+  body [].
+
+Kesimpulan CORS: login Admin, baca tabel/view, dan pemanggilan RPC dari
+domain *.pages.dev diizinkan tanpa blokir CORS. Kegagalan login di iframe
+Muse (TypeError — Failed to fetch) TIDAK bisa dijelaskan oleh CORS
+Supabase — sumber blokir ada di lapisan iframe/platform, konsisten dengan
+penyelidikan v16.2.
+
+SATU TEMUAN JUJUR: uji RPC tidak berhasil membuktikan guard auth.role()
+secara live — bukan karena guard gagal, melainkan karena panggilan {}
+ditolak PostgREST dengan 404 PGRST202 (tanda tangan fungsi di
+schema.sql:551 adalah rpc_toggle_autopilot(p_enabled BOOLEAN) — butuh
+parameter bernama). Probe lanjutan dengan parameter sengaja tidak dilakukan:
+bila definisi live berbeda dari schema.sql (mis. guard tidak ada),
+parameter itu bisa benar-benar mengubah autopilot_enabled. Pembuktian
+guard yang aman harus lewat inspeksi definisi fungsi live secara baca-saja
+(Dashboard/SQL pg_proc), bukan lewat HTTP.
+
+PENGATURAN DASHBOARD SUPABASE: tidak ada pengaturan "CORS Allowed Origins"
+untuk REST/Auth — preflight dari origin mana pun dijawab Allow-Origin: *.
+Site URL dan Redirect URLs mengatur redirect pasca-auth email/OAuth, BUKAN
+CORS fetch langsung; untuk login email+password (yang dipakai Mission
+Control) keduanya tidak berperan. TIDAK ADA yang perlu diubah di Dashboard
+untuk CORS. Batasan: nilai Site URL/Redirect URLs yang terpasang saat ini
+tidak bisa diverifikasi dari workspace (perlu cek langsung di Dashboard
+oleh pemegang akses).
+
+Batasan pengujian: bukan browser sungguhan (curl dengan header Origin
+manual — menguji respons server, bukan perilaku fetch() di iframe); ada
+proxy sandbox di jalur jaringan (header Supabase tetap utuh dan konsisten);
+login hanya diuji dummy; baca hanya membuktikan keterjangkauan + CORS,
+bukan isi data.
+
+================================================================================
+3. ALUR KONTROL DUA ARAH TANPA PORT PUBLIK KE MUSE: UI 100% KE SUPABASE,
+   TAPI BACKEND TIDAK ADA YANG BERJALAN
+================================================================================
+
+Inventaris lengkap panggilan jaringan: hanya 5x fetch + 1x WebSocket,
+semuanya di assets/js/supabase-live.js. app.js, rpc-client.js,
+mock-data.js, token-idr.js, qa-suite.js, index.html -> 0 fetch.
+EventSource/XMLHttpRequest -> 0.
+
+- slRestGet (supabase-live.js:180): GET {basis}/rest/v1/{path} — semua baca.
+- slEnsureFreshToken (:198): POST {basis}/auth/v1/token?grant_type=refresh_token.
+- slCallRpc (:225): POST {basis}/rest/v1/rpc/{nama_rpc} — keempat tombol kontrol.
+- slSignIn (:247): POST {basis}/auth/v1/token?grant_type=password.
+- slSignOut (:272): POST {basis}/auth/v1/logout.
+- slConnectRealtime (:444-448): wss://<host>/realtime/v1/websocket?apikey=...
+
+Satu-satunya host yang di-hardcode: kjnjwgteeubcljjcjbiw.supabase.co (:16).
+Grep localhost|127.0.0.1|0.0.0.0 -> 0. Satu-satunya basis same-origin adalah
+string relatif '/api/supabase' (:151) — hanya aktif bila mode proxy
+dinyalakan, dan proxy default MATI (kolom proxy tidak ada di
+index.html:688; komentar kode menegaskan rute server hanya ada bila runtime
+diubah dari static).
+
+Path baca (GET {basis}/rest/v1/...): stories, system_config?id=eq.1,
+growth_memory?id=eq.1, v_token_cost_summary_idr, agent_run_logs (limit 50).
+Tidak ada baca publish_logs, agent_messages, atau series dari UI. Header:
+apikey + Authorization: Bearer <token sesi Admin> bila login.
+
+KEEMPAT TOMBOL KONTROL (semua wajib mode live-auth, dijaga guardLiveWrite
++ slCallRpc yang menolak bila bukan live-auth; mode mock mengembalikan stub
+tanpa jaringan):
+
+- Human Gate Setujui/Tolak -> rpc_human_gate_decision(p_story_id,
+  p_decision, p_note): stories.status approved -> scheduled,
+  rejected -> failed_dlq; + sisip baris agent_messages.
+- Toggle Autopilot -> rpc_toggle_autopilot(p_enabled):
+  system_config.autopilot_enabled id=1. UI live TIDAK PERNAH bisa menyalakan:
+  tombol konfirmasi di-disabled bila mati; hanya mematikan yang dieksekusi.
+- Update System Config -> rpc_update_system_config(p_key, p_value) per field
+  yang berubah: satu kolom system_config id=1; daftar putih 8 kunci, lain
+  ditolak server.
+- Growth Memory -> rpc_manage_growth_memory(p_action, p_id, p_payload):
+  baris tunggal growth_memory id=1.
+
+Realtime & polling darurat: langganan WebSocket hanya ke 3 tabel — stories,
+system_config, agent_run_logs (:451), cocok dengan publikasi Realtime di
+skema (schema.sql:832-854). Debounce 150 ms; polling darurat setInterval
+30 detik bila WebSocket putus; heartbeat 30 detik (putus bila 2 tak
+terjawab); reconnect backoff mulai 1 detik, berlipat sampai maks 30 detik.
+
+BAGAIMANA BACKEND DI MUSE MEMBACA KLIK USER — JAWABAN KONKRET (TEMUAN KRITIS):
+Jalur UI -> DB bersifat langsung dan satu arah ke dalam DB; tidak ada
+dorongan dari DB ke backend. Backend "tahu" hanya bila suatu proses membaca
+Supabase sesudah itu. Dan hari ini:
+
+1. TIDAK ADA proses backend yang sedang berjalan. Grep
+   NOTIFY|pg_net|webhook|cron|schedule di schema.sql + tools/*.py -> 0.
+   Tidak ada trigger selain 4 trigger updated_at. Tidak ada webhook
+   Supabase. Orchestrator dan Social Media Officer adalah piagam agen
+   berupa dokumen Markdown (agents/orchestrator.md:134-138 memerintahkan
+   "Sebelum menjalankan agen mana pun, baca system_config..." — dibaca oleh
+   sesi agen/Muse saat run dimulai, BUKAN daemon yang mengawasi DB).
+   Perubahan config/keputusan dari Pages diterapkan pada run/proses
+   berikutnya yang membaca DB, bukan seketika.
+2. Satu-satunya kode polling yang ada adalah tools/telegram_hg_poller.py —
+   dan itu BUKAN pemantau Supabase: ia long-poll Telegram (getUpdates,
+   timeout: 20, jeda 5 detik bila gagal, batas default 60 menit), hanya
+   untuk uji TEST-3A sekali jalan. Ia tidak berjalan terus-menerus dan
+   tidak memantau perubahan dari UI.
+3. Yang bisa langsung melihat perubahan tanpa proses backend: (a) UI itu
+   sendiri (refresh sesudah RPC sukses); (b) browser lain yang membuka
+   Mission Control mode live — lewat WebSocket Realtime; (c) notifikasi
+   Telegram Human Gate — BELUM ADA pengirimnya: tidak ada kode yang
+   mengirim kartu Telegram saat keputusan diklik di UI.
+
+CELAH KESEGARAN: growth_memory TIDAK masuk langganan Realtime UI maupun
+publikasi Realtime skema. Perubahan oleh admin lain baru terlihat bila
+muat ulang penuh / polling darurat 30 detik aktif / pengguna itu sendiri
+baru menulis. Bukan fatal, tapi nyata.
+
+Panel Health di mode live masih menampilkan status simulasi untuk layanan
+non-Supabase (Gemini, Renderer, Drive, Telegram, IG/TikTok) — labelnya
+jujur ("simulasi"), tapi pengguna bisa salah baca sebagai status sungguhan.
+
+POLA ANTREAN RPC UNTUK TOMBOL "JALANKAN CERITA SEKARANG" — STATUS HARI INI:
+BELUM ADA APA PUN. Tombol trigger-run di mode live hanya menampilkan toast
+(app.js:391) — tanpa panggilan jaringan, tanpa tulis antrean. Pola yang
+harus dibuat baru, mengikuti 4 RPC yang ada:
+(1) tabel baru run_requests (id UUID, story_code/story_id, requested_by,
+status pending -> claimed -> done/failed, created_at, claimed_at,
+result_summary; klaim idempoten via UPDATE ... WHERE status='pending');
+(2) RPC baru rpc_request_run(p_story_id, p_note) — SECURITY DEFINER,
+validasi auth.role()='authenticated', tolak bila masih ada pending
+(anti klik ganda), GRANT EXECUTE TO authenticated saja;
+(3) KONSUMEN BACKEND — syarat yang tidak boleh disamarkan: antrean di DB
+tidak menjalankan apa pun sendiri; perlu satu proses yang sedang berjalan
+yang berulang kali membaca antrean (loop GET
+/rest/v1/run_requests?status=eq.pending tiap 30-60 detik, atau cron
+terjadwal), mengklaim satu baris, menjalankan pipeline, lalu menulis
+hasilnya. PROSES ITU BELUM ADA HARI INI — tanpa proses itu, tombol
+"Jalankan" hanya menumpuk baris pending yang tidak pernah dibaca.
+Alternatif tanpa proses tetap (Edge Function + pg_cron / Database Webhook)
+juga belum ada di skema dan merupakan keputusan arsitektur tersendiri;
+(4) UI hanya tahu pekerjaan selesai bila memantau — lewat Realtime
+(tambahkan run_requests ke publikasi + langganan) atau polling REST.
+Selama autopilot tetap FALSE, satu permintaan manual tetap harus melewati
+Human Gate sebelum publish — antrean hanya memicu produksi, bukan
+penerbitan.
+
+================================================================================
+4. SIKLUS HIDUP VM / KONTAINER BACKEND DI MUSE AI: FAKTA TERDOKUMENTASI
+   vs BELUM TERBUKTI
+================================================================================
+
+Sumber dibaca sampai habis: ~/docs/scheduling-and-watching.md,
+~/docs/chat/scheduling-and-watching.md, ~/docs/muse.md,
+~/docs/files-and-library.md, ~/docs/artifacts.md, ~/docs/connectors.md,
+~/docs/privacy-and-credentials.md, ~/docs/data-handling.md, plus dokumen
+konektor Supabase/Telegram. Daftar cron dibaca saja (cron.list,
+5 Des 23:44 WIB).
+
+(a) PROSES LATAR SAAT TAB DITUTUP / TIDAK AKTIF CHAT:
+- FAKTA: "Background work runs reliably — Your computer stays on. Jobs run
+  whether the user's app is closed or their phone is off."
+  (scheduling-and-watching.md:44-48); setiap user punya "own dedicated
+  computer that stays with them between conversations" (muse.md:3-5).
+- FAKTA (paling menentukan): "Scheduled checks run at regular intervals
+  you set, not continuously... Nothing keeps watching between checks, and
+  no process keeps polling while you wait for the user's next message. The
+  same is true for event-based automations: they also work by polling, not
+  live streams." (baris 9-15). Model latar yang didokumentasikan adalah
+  polling berkala, bukan daemon yang hidup terus.
+- FAKTA: ada mekanisme terdokumentasi untuk program yang harus tetap
+  berjalan: systemd tamu — "systemd services supervise programs that need
+  to remain running, such as stream listeners, collectors, or local
+  servers" (chat/scheduling-and-watching.md:9). Tetapi dengan peringatan
+  keras: guest boot target minimal (default.target, bukan
+  multi-user.target); "Do not assume lingering works"; unit/program/state
+  wajib di persistent home storage dengan ExecStart absolut dan proses
+  foreground; "The runtime manages recovery for saved jobs, subagents,
+  crons, artifacts and resumable agent work. Custom programs need a startup
+  path that restores their prerequisites after replacement. Persistent unit
+  files and Restart settings alone do not establish that path."
+  (baris 29-37); pemulihan pasca-replacement wajib dibuktikan lewat uji,
+  bukan disimpulkan (baris 56).
+- BELUM TERBUKTI: tidak ada satu dokumen pun di ~/docs/ yang menyebut
+  batas idle/sleep/hibernate VM (pencarian sleep/hibernate/idle -> nol
+  hasil relevan). Tidak ada dokumen yang menyatakan proses exec latar biasa
+  bertahan lintas sesi atau selamat dari restart/replacement. Apakah service
+  systemd kustom benar-benar pulih setelah replacement: BELUM TERBUKTI.
+- OBSERVASI BACA-SAJA (5 Des 23:44 WIB): ps aux TIDAK menemukan
+  telegram_hg_poller.py, renderer, atau worker antrean yang berjalan.
+  systemctl --user gagal ("Failed to connect to bus: No medium found");
+  ~/.config/systemd/user/ TIDAK ADA. Saat ini TIDAK ADA poller yang hidup.
+  Preseden Home Assistant yang selamat dari restart VM adalah layanan
+  platform (unitnya sendiri), bukan program user — tidak bisa
+  digeneralisasi.
+- JAWABAN (a): TIDAK TERJAMIN. Yang dijamin dokumen hanyalah tugas
+  terjadwal (cron) tetap jalan walau aplikasi ditutup. Daemon/poller lewat
+  exec latar tidak dijamin menyala terus. Jalur terdokumentasi adalah
+  systemd service tamu — dengan syarat pemulihan pasca-replacement wajib
+  dibuktikan lewat uji.
+
+(b) PERSISTENSI ~/workspace/, .env, KONEKTOR BRANKAS:
+- FAKTA: "Your files live there, not on the user's device. They stay there
+  between conversations." / "Files you make are saved on your computer.
+  They do not vanish when the chat ends. There is no wipe at the end of a
+  conversation, and no invented expiry." (files-and-library.md:3,58); home
+  storage adalah lapisan persisten (chat/scheduling-and-watching.md:31);
+  data aplikasi "persisting across restarts and updates" (artifacts.md:16).
+  .env terkonfirmasi ada, mode -rw------- (600), 1.775 byte, diubah
+  5 Des 12:00 (isi tidak dibaca).
+- FAKTA: kredensial konektor disimpan di penyimpanan terkelola platform
+  ("The registered connection holds the credential... Muse swaps in the
+  real credential only on an approved request to a registered host." —
+  CONNECTOR.md Supabase baris 30, Telegram baris 32); bila provider menolak
+  grant permanen (reauthorization_required), user harus menyambung ulang.
+- BELUM TERBUKTI: tidak ada kalimat di ~/docs/ yang secara eksplisit
+  menyatakan home/workspace bertahan saat VM DIGANTI TOTAL (replacement) —
+  redaksi terkuat adalah "between conversations" dan "across restarts".
+  Dokumen justru mengasumsikan replacement adalah peristiwa nyata yang
+  memutus program kustom. Tidak ada dokumen yang menyatakan eksplisit
+  kredensial konektor bertahan melewati replacement tanpa sambung-ulang.
+- JAWABAN (b): berkas dijamin bertahan antar-percakapan dan melewati
+  restart (FAKTA); bertahan melewati replacement total hanya didukung
+  sebagian — BELUM TERBUKTI di ~/docs/. Praktisnya: kode + .env +
+  konfigurasi konektor aman dari sisi berkas; yang tidak aman adalah asumsi
+  semuanya langsung jalan lagi tanpa intervensi setelah replacement.
+- Catatan risiko (bukan untuk diperbaiki di mode ini): menyimpan kredensial
+  mentah di .env bertentangan dengan kebijakan kredensial yang
+  didokumentasikan (privacy-and-credentials.md:19 — "Keep raw credentials
+  out of memory, files, environment variables, logs, and generated code.
+  Use the approved credential store for storage or reuse.") — fakta
+  persistensi .env tetap berlaku, tetapi polanya bukan pola yang
+  didokumentasikan sebagai benar.
+
+(c) PENJADWAL OTOMATIS (CRON) UNTUK PIPA HARIAN OTONOM:
+- FAKTA — YA, TERSEDIA DAN TERBUKTI BERJALAN. Cron adalah mekanisme resmi
+  dan berjalan saat user tidak aktif (baris 44-48); "You can create, update,
+  pause, remove, or run a job on demand... Jobs recur until you pause or
+  remove them." (baris 70-80). Jenis jadwal: runonce, interval (5m, 15m,
+  1h), daily, weekly, monthly, yearly; timeout per run sampai 86.400 detik.
+  Waktu tembak longgar +-menit ("Timing is loose... give or take minutes,
+  and sometimes early", baris 17-19). Kebenaran eksekusi ada di cron.runs,
+  bukan di jadwal (baris 61-66); run gagal/timeout bisa berakhir tanpa
+  pesan chat. Cron adalah polling, bukan pemantauan kontinu — perubahan yang
+  terjadi lalu berbalik di antara dua run akan terlewat.
+- BUKTI EMPIRIS (baca-saja, cron.list, 5 Des 23:44 WIB): 30 job aktif — 3
+  cron refresh Garmin Health Base (06:30, 12:30, 21:30), 1 cron Garmin
+  Health (07:16), 1 heartbeat 30 menit, 24 feed-pulse per jam, 1
+  profile-image mingguan. TIDAK ADA satu pun cron untuk pipa produksi
+  WA Content Factory.
+- BELUM TERBUKTI: interval minimum cron tidak dinyatakan (contoh terkecil
+  5m); tidak ada SLA/presisi di luar "give or take minutes"; tidak ada
+  jaminan run tidak terlewat saat jendela replacement VM.
+- JAWABAN (c): YA, TERSEDIA DAN TERBUKTI BERJALAN. Pola ini sudah terbukti
+  hidup di proyek sebelah (tiga cron Garmin berjalan tiap hari). Batasan:
+  run diskrit berbasis polling (latensi = interval; kejadian antar-run bisa
+  terlewat); waktu tembak longgar; tidak ada tanggal mulai/berakhir atau
+  kondisi "hanya jalan bila X" (kondisi harus di dalam isi job); run gagal
+  bisa tanpa pesan — pantau lewat cron.runs. Aturan 15 menit (D12) adalah
+  aturan PROYEK, bukan platform.
+
+================================================================================
+BATASAN NYATA (APA ADANYA)
+================================================================================
+
+1. Backend eksekusi tidak ada hari ini. Tidak ada daemon, worker, cron,
+   webhook, atau NOTIFY untuk pipa WA. Semua keputusan/klik dari Pages
+   hanya tercatat di DB sampai ada proses yang membacanya.
+2. Respons mendekati seketika tidak dimungkinkan oleh mekanisme
+   terdokumentasi mana pun: cron tercepat yang dicontohkan 5 menit dengan
+   tembak longgar; systemd service sebagai alternatif masih berstatus
+   "perlu pembuktian uji pemulihan".
+3. Guard RPC live belum terbukti via HTTP (butuh inspeksi definisi fungsi
+   baca-saja di Dashboard/SQL).
+4. Persistensi pasca-replacement total belum terbukti di dokumen — untuk
+   berkas maupun konektor.
+5. Notifikasi Telegram dari klik UI belum ada kodenya (poller hanya menjawab
+   callback Telegram yang masuk).
+6. Growth memory tidak masuk Realtime — kesegaran lintas-browser tertinggal.
+7. Token sesi Admin di localStorage plaintext (bukan risiko baru dari
+   pemindahan).
+8. Panel Health mode live menampilkan status simulasi untuk layanan
+   non-Supabase — label jujur tapi bisa membingungkan.
+9. Login Admin sungguhan tidak diuji (kredensial dummy saja) — yang terbukti
+   adalah endpoint merespons + CORS mengizinkan.
+
+================================================================================
+LANGKAH PRAKTIS BILA SKEMA DIJALANKAN
+================================================================================
+
+1. Deploy frontend ke Cloudflare Pages apa adanya (opsional: self-host font
+   IBM Plex agar 100% tanpa pihak ketiga; perbaiki teks footer basi
+   index.html:510 yang masih menyebut js/...). Admin login ulang + isi ulang
+   override di origin Pages. Tidak ada perubahan Dashboard Supabase yang
+   diperlukan untuk CORS.
+2. Bangun backend sebagai pekerja cron-driven, bukan daemon — satu cron
+   interval (mis. tiap 5-15 menit) yang tiap tembakan: (i) memeriksa
+   getUpdates Telegram (Human Gate masuk), (ii) memproses baris antrean
+   yang jatuh tempo, (iii) menjalankan langkah pipeline yang jatuh tempo,
+   lalu selesai. Latensi persetujuan Human Gate = interval cron. Hormati
+   D12 (jeda 15 menit di sekitar cron produksi Garmin 06:30/12:30/21:30)
+   saat menempatkan jadwal baru.
+3. Untuk tombol "Jalankan Cerita Sekarang": buat tabel run_requests +
+   rpc_request_run (SECURITY DEFINER, guard authenticated, anti klik ganda)
+   + konsumen cron + tambahkan run_requests ke publikasi Realtime dan
+   langganan UI. Tanpa konsumen, tombol hanya menumpuk baris pending.
+4. Buktikan guard RPC live via inspeksi definisi fungsi baca-saja
+   (Dashboard -> Functions, atau pg_get_functiondef) sebelum mengandalkan
+   RPC tulis dari Pages.
+5. Tambahkan growth_memory ke publikasi Realtime (skema +
+   supabase-live.js:451) bila kesegaran lintas-browser diperlukan.
+6. Keputusan terbuka untuk user: (1) terima latensi setara interval cron;
+   atau (2) otorisasi uji pemulihan service systemd pasca-replacement
+   sebelum mengandalkannya; atau (3) pindahkan poller ke hosting luar yang
+   memang menjamin daemon.
+7. Operasional: pantau kebenaran eksekusi lewat cron.runs (bukan dari
+   jadwal); rancang antrean idempoten (klaim WHERE status='pending') agar
+   tahan restart; simpan semua state di Supabase, bukan di memori proses.
+
+BUTIR TERTUNDA: keputusan user atas vonis + syarat; Gelombang 3B tetap
+ditahan; S9.2 (RPC pencatatan QA) tetap terbuka.

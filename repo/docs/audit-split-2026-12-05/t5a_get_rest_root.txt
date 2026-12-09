@@ -1,0 +1,21 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 401 Unauthorized
+Date: Sat, 05 Dec 2026 16:45:25 GMT
+Content-Type: application/json;charset=UTF-8
+alt-svc: h3=":443"; ma=86400
+CF-RAY: a654856938ce0ab4-IAD
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+access-control-allow-methods: GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS,TRACE,CONNECT
+access-control-max-age: 3600
+sb-error-code: UNAUTHORIZED_INVALID_API_KEY_TYPE
+sb-gateway-version: 1
+sb-project-ref: kjnjwgteeubcljjcjbiw
+sb-request-id: 01a24718-9dc7-77c2-80de-8fed2359ed86
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+set-cookie: __cf_bm=gt2bYurrQhqPQT9ayAb5BVpTS104LLsxsoNz2vZw2tw-1796489125.3152251-1.0.1.1-HzX2cSZl4eOAC.41Oy8_0cRVq6O7DKiOqT_InkjmWlLQs7snkSm5QdTdfSJgkv9KSiZbht_r1VVfaGpC8bo99tj2fHy4BJuNR_KZIJF488hSoyGGqcMsPEVcdAaaYBoA; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=supabase.co; Expires=Sat, 05 Dec 2026 17:15:25 GMT
+Server: cloudflare
+Content-Length: 101
+
+{"message":"Invalid API key","hint":"Only the `service_role` API key can be used for this endpoint."}

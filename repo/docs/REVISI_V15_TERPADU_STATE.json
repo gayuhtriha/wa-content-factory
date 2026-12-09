@@ -1,0 +1,160 @@
+{
+  "baseline": {
+    "berkas_space_awal_byte": {
+      "index.html": 85242,
+      "js/app.js": 56449,
+      "js/mock-data.js": 74667,
+      "js/qa-suite.js": 47075,
+      "js/rpc-client.js": 2632,
+      "js/token-idr.js": 7551,
+      "styles.css": 39525
+    },
+    "golden_md5_gabungan_output_golden_plus_samples": "afdc4215c56f6d63d0659e0d28d82ada",
+    "metode_baseline": "find output/golden samples -type f | sort | xargs md5sum | md5sum (dihitung 2026-12-05 sebelum perubahan Space)",
+    "space_versi_awal": "v14 (platformVersion 15, runtime static)"
+  },
+  "koordinator_pelaksana": "Subagent koordinator pelaksana v15",
+  "koordinator_utama": "Muse (Orchestrator utama)",
+  "mandat": "User TRI 2026-12-05 13:27 WIB — otorisasi penuh + repair_authorized=true (artifact.edit & artifact.inspect)",
+  "pagar_tetap": [
+    "space.json runtime static",
+    "nol framework JS eksternal",
+    "nol onclick inline (delegasi data-action)",
+    "nol emoji di DOM UI (ikon SVG inline)",
+    "kompatibilitas CVM_BUNDLE & STATIC (--mc-modular-css: 1 + window.__MC_MODULES__ = ['token-idr','mock-data','rpc-client','app','qa-suite'])",
+    "SIMULATION_GUARD utuh saat LIVE_MODE=true",
+    "nol scroll horizontal (scrollWidth <= innerWidth) di desktop 1280px, #app.sim-mobile, viewport 390px",
+    "seluruh 43 cek QA v14 dipertahankan (predikat nama aplikasi disesuaikan)",
+    "set regresi emas repo utama tidak berubah"
+  ],
+  "program": "Revisi UI/UX Mission Control v15 Terpadu — Gayuh's Automated Multi-Agent Content Creator",
+  "work_packages": [
+    {
+      "hasil_verifikasi": {
+        "qa_lokal": "43/43 PASS di 1280px dan 390px (harness Playwright atas berkas sumber)",
+        "bounding_kpi": "pelanggaran 0 di kedua lebar (semua anak .kpiCard di dalam batas kartu)",
+        "circle_fill_none": "3/3 circle di .kpiCard fill=\"none\"",
+        "sakelar_profil": "SIMULASI: Kartu#4 \"Rp 0 / Rp 150.000\" + subteks bayangan Rp 47.350 (31,6%), Kartu#2 \"Rp 0\", sumber manual-hf; PRODUKSI: Kartu#4 \"Rp 47.350 / Rp 150.000\", Kartu#2 \"Rp 14.256\", sumber API Imagen; kembali SIMULASI persis seperti awal",
+        "rebranding_grep": "\"WA Content Factory\" = 0 kemunculan di index.html, styles.css, js/*.js, space.json",
+        "ikon": "icon.webp WEBP 512x512 terverifikasi sharp metadata; SVG inline identik di Topbar & Command Palette; favicon webp + svg",
+        "scroll_horizontal": "0 di 1280px, 390px, #app.sim-mobile; onclick inline 0; emoji DOM 0; __MC_MODULES__ utuh; SIMULATION_GUARD berfungsi (uji langsung)",
+        "penerbitan": "artifact.edit oleh koordinator pelaksana (subagen pelaksana tidak memiliki alat artifact.edit); build sukses, builder memverifikasi MD5 disk == acuan untuk 6 berkas teks"
+      },
+      "id": "WP-V15-1",
+      "md5_akhir": {
+        "index.html": "4d65f827356f3556bdd78184ffdd58b2",
+        "styles.css": "c8c3c607cf4a0b259d30bd5a42efdd1d",
+        "js/app.js": "09e1b46439109793b40c8895350c3e23",
+        "js/qa-suite.js": "bbd55ba9b9f3f45ab37b6d578ada2155",
+        "js/rpc-client.js": "06dc7a32856e49dcb38c12392c8ab994",
+        "space.json": "c312e7e13b02d4269412b3380920ef7e",
+        "icon.webp": "d1f4e45eb68f26124285e87ab80a6785",
+        "catatan_icon": "KOREKSI 2026-12-05 (koordinator, saat verifikasi WP-V15-4): berkas icon.webp di disk ternyata 256x256 (MD5 19b43a44...), BUKAN 512x512 seperti dicatat WP-V15-1 — klaim '512x512 terverifikasi' itu keliru. Dipulihkan oleh koordinator dari sumber vektor yang sama (/tmp/v15/icon.svg) via skrip sharp asli (/tmp/v15/make_webp.js, resize 512x512, webp q92): hasil META webp 512 512, MD5 d1f4e45e... (angka yang sama dengan laporan awal pelaksana WP-V15-1 — render aslinya memang 512x512; salinan disk 256x256 entah tertimpa langkah build sesudahnya). Diverifikasi PIL 512x512 sesudah pemulihan. PENYELESAIAN DURABEL (inspeksi konfirmasi 2026-12-05): akar masalah terkonfirmasi empiris — build platform MENIMPA icon.webp root dengan ikon pool 256x256 pada SETIAP build (direproduksi 2x), jadi pemulihan di root tidak pernah bertahan terbit; favicon halaman kini menunjuk assets/icon.webp 512x512 (MD5 d1f4e45e..., disalin verbatim oleh build) dan cek QA ikon kini mengukur natural 512x512 secara nyata."
+      },
+      "nama": "Rebranding aplikasi + ikon Neural Nexus G-Core + fix total Kartu KPI #4",
+      "pelaksana": "Subagent Frontend QA (delegasi koordinator pelaksana)",
+      "penanggung_jawab": "Frontend QA",
+      "status": "DONE"
+    },
+    {
+      "hasil_verifikasi": {
+        "qa_lokal": "43/43 PASS di 1280px dan 390px (harness Playwright, berkas sumber); 0 page error JS (satu-satunya error konsol = font Google Fonts gagal jaringan sandbox, bukan kode)",
+        "geometri_node": "17 node, pasangan berpotongan = 0; celah minimum antar-node 101px; celah antar-baris minimum 101px (>=92); celah antar-kolom minimum 136px (>=96)",
+        "geometri_badge": "8 edgeBadge diperiksa, pelanggaran 0 terhadap node & badge lain (label ON)",
+        "teks_terpotong": "0 dari 17 node (scrollHeight <= clientHeight+1)",
+        "garis_tidak_menembus": "computed background .agentNode = rgb(14,21,32) #0E1520 solid; z-index node 5 > svg 1",
+        "toggle_label": "OFF -> 0 badge terlihat; ON -> 8 kembali; path tetap 50 di kedua keadaan",
+        "filter_hover_bus": "filter Pengawasan -> 15 garis bus menyala (.bus-lit, animasi edgeFlow); hover orchestrator -> 10 edge-hot (6 busEdge)",
+        "live_feed": "dock lipat/buka berfungsi; simulasi nyata feed 4 -> 15 item sampai Human Gate; cabang Tolak berakhir benar",
+        "kebersihan": "scrollWidth<=innerWidth di 1280px, #app.sim-mobile, 390px; onclick 0; emoji 0; __MC_MODULES__ benar; SIMULATION_GUARD lulus",
+        "artboard": "1780x980 terukur; graphWrap 1210px lebar x 760px tinggi di 1280px; .outerLabel/.outerFrame dihapus; rnd kartu node penuh",
+        "penerbitan": "artifact.edit oleh koordinator; builder memverifikasi 7/7 MD5 disk == acuan pelaksana sebelum terbit; build sukses"
+      },
+      "id": "WP-V15-2",
+      "md5_akhir": {
+        "index.html": "4d65f827356f3556bdd78184ffdd58b2",
+        "styles.css": "83ef96bf439fce38866ff6bb89a800da",
+        "js/app.js": "c88c4fb402a5efa9da092761f9f3a17e",
+        "js/token-idr.js": "d075fa4919a0dbb1247b223f7e639f33",
+        "js/mock-data.js": "e5ce58a8d7151ed9f76ab0ab356d69ad",
+        "js/rpc-client.js": "06dc7a32856e49dcb38c12392c8ab994",
+        "js/qa-suite.js": "bbd55ba9b9f3f45ab37b6d578ada2155"
+      },
+      "nama": "Kanvas Live Workflow lebar penuh + artboard widescreen 1780x980 4 swimlane + routing 50 garis & badge bebas tabrakan",
+      "pelaksana": "Subagent Frontend QA (delegasi koordinator pelaksana)",
+      "penanggung_jawab": "Frontend QA",
+      "status": "DONE"
+    },
+    {
+      "hasil_verifikasi": {
+        "qa_lokal_pelaksana": "43/43 PASS di 1280px dan 390px; runUx 20/20 di kedua lebar (harness Playwright pelaksana)",
+        "qa_verifikasi_koordinator": "43/43 PASS di 1280px (probe independen koordinator, Playwright 1.65.2 + Chromium, server statis lokal, 0 pageerror)",
+        "fullscreen_api_asli": "teruji independen: fsOn true (requestFullscreen headless), HUD atas tampil, drawer 410px z-index 9000 (probe ulang; probe pertama sempat terbaca 60 sebelum kelas fs-active stabil — bukan cacat), panggung 1208px -> 782px saat drawer buka (kanvas tidak tertutup), keluar bersih fsAfterExit false",
+        "drawer_jump_node": "klik node writer -> drawer terbuka; klik Edge masuk 'Story Architect' -> judul drawer 'Story Architect — Story_Architect_Agent', node story-architect tersorot (pinned 1), 1 path architect->writer tersorot (.edge-jump)",
+        "dock": "fs-dock feed/gloss/anchor membuka kelas body fs-dock-feed/gloss/anchor; Detail Agen membuka drawer; semua dapat ditutup",
+        "zoom_pan": "Zoom 100% -> 125% -> Fit 100% (label fsZoomLabel + transform #graphScaler terukur); drag-to-pan via transform translate (kode terverifikasi; handler pointer di app.js)",
+        "inspect_edge": "klik path architect->writer -> edgePanel terbuka: 'Story Architect → Chat Writer • tipe DATA' + label payload dari GRAPH_INFO",
+        "hud_reaktif": "SIMULASI 231.700 token / Rp 0 / Rp 0 per Rp 150.000; PRODUKSI Rp 47.350 / Rp 150.000 dan biaya hari ini Rp 14.256 (identik KPI #4/#2) — laporan pelaksana, diverifikasi kode syncFsHud memakai sumber yang sama",
+        "pagar": "golden MD5 tetap afdc4215c56f6d63d0659e0d28d82ada; onclick inline DOM 0 (satu kemunculan string 'onclick_inline' hanya kunci JSON di data feed seed, bukan handler); 'WA Content Factory' 0; __MC_MODULES__ utuh; SIMULATION_GUARD lulus (cek QA guard PASS)",
+        "pemetaan": "label edge -> node 100/100 dapat diklik; badge edge 9 pasangan; Anchor -> node A1..A10; Glosarium -> node 33/45 (12 istilah sengaja non-klik tanpa node penegak)",
+        "cacat_diperbaiki_pelaksana": "bug TDZ syncFsHud (QA sempat 37/43), drawer menutupi tombol HUD (HUD dinaikkan 9400/9450), .profileSwitch meluber di 390px (flex-wrap)"
+      },
+      "id": "WP-V15-3",
+      "md5_akhir": {
+        "index.html": "4d65f827356f3556bdd78184ffdd58b2",
+        "styles.css": "3dd19772c67b377370e53dd5b8220343",
+        "js/app.js": "cacdf1da18df4db6866d02e41f0d2808",
+        "js/mock-data.js": "e5ce58a8d7151ed9f76ab0ab356d69ad",
+        "js/qa-suite.js": "bbd55ba9b9f3f45ab37b6d578ada2155",
+        "js/token-idr.js": "d075fa4919a0dbb1247b223f7e639f33",
+        "js/rpc-client.js": "06dc7a32856e49dcb38c12392c8ab994"
+      },
+      "nama": "Full Screen Live Workspace terpadu (HUD, 4 dock, drawer agen interaktif jump-node)",
+      "pelaksana": "Subagent Frontend QA (delegasi koordinator pelaksana)",
+      "penanggung_jawab": "Frontend QA",
+      "status": "DONE"
+    },
+    {
+      "hasil_verifikasi": {
+        "qa_lokal_pelaksana": "51/51 PASS di 1280px dan 390px; runUx 26/26 tuntas di kedua lebar (harness Playwright pelaksana)",
+        "qa_verifikasi_koordinator": "51/51 PASS di 1280px (probe independen koordinator, 0 pageerror); runUx 26/26 tuntas di 1280px, 7 temuan feedback pengguna (dari skenario lama, bukan kegagalan)",
+        "cek_baru": "8 cek baru (total 43 -> 51): (a1) anti-bocor KPI #4: 51 elemen anak, bocor maks 0,0px, 3/3 circle fill none; (a2) konsistensi sakelar SIMULASI/PRODUKSI Kartu #2/#4 (SIM Rp 0 / Rp 0 per Rp 150.000 + bayangan Rp 47.350; PRODUKSI Rp 14.256 / Rp 47.350 per Rp 150.000; kembali SIMULASI identik 4/4); (b) 0px tabrakan 17 node: 136 pasangan, perpotongan maks 0,0px2, celah layar min 68,5px @1280 / 19,2px @390 (batas 16px - lulus tipis 3,2px @390, deterministik); (c) 8/8 badge 0 tabrakan vs node & badge; (d) 17/17 node tanpa teks terpotong; (e) fullscreen klik Chat Writer -> drawer 410px z 9000, #graph 1210->784px @1280, jump-node ke architect; (f) dock Feed/Glosarium/Anchor di fullscreen (filter 'anchor' = 2 hasil, Anchor 10 item klik -> node gate); (g) rebranding + icon: title/topbar/HUD memuat nama baru, favicon icon.webp ada, SVG inline 1+1, emoji DOM 0",
+        "catatan_cek_e_f": "cek (e)/(f) memakai jalur fallback-class deterministik (setFsActive(true,'fallback')) karena qaResults()/renderQa() sinkron sedangkan requestFullscreen async; jalur API asli dibuktikan terpisah (probe Playwright eksternal fsMode='api' + skenario runUx 12b async di kedua lebar) - bukan pelonggaran cek",
+        "mode_kemasan": "STATIC pada sajian statis lokal (cek modular menerima STATIC atau CVM_BUNDLE); varian CVM_BUNDLE hanya ada pada build artifact - terverifikasi di inspeksi live",
+        "pagar": "golden MD5 tetap afdc4215c56f6d63d0659e0d28d82ada; onclick inline 0; emoji 0; 'WA Content Factory' 0; __MC_MODULES__ utuh; SIMULATION_GUARD lulus; 17 node / 50 path / 8 badge; geometri WP-V15-2 utuh",
+        "cacat": "Nol cacat ditemukan - tidak ada perbaikan bug; hanya penambahan cek + skenario",
+        "catatan_terbuka": "console error pra-ada di sandbox: Google Fonts ERR_TUNNEL_CONNECTION_FAILED (jaringan luar diblokir sandbox, fallback sistem) - bukan akibat WP ini"
+      },
+      "id": "WP-V15-4",
+      "md5_akhir": {
+        "index.html": "4d65f827356f3556bdd78184ffdd58b2",
+        "styles.css": "3dd19772c67b377370e53dd5b8220343",
+        "js/app.js": "cacdf1da18df4db6866d02e41f0d2808",
+        "js/mock-data.js": "e5ce58a8d7151ed9f76ab0ab356d69ad",
+        "js/qa-suite.js": "bbd55ba9b9f3f45ab37b6d578ada2155",
+        "js/token-idr.js": "d075fa4919a0dbb1247b223f7e639f33",
+        "js/rpc-client.js": "06dc7a32856e49dcb38c12392c8ab994",
+        "icon.webp": "d1f4e45eb68f26124285e87ab80a6785"
+      },
+      "nama": "Gerbang verifikasi geometris & fungsional — QA_CHECKS >=50, runUx >=25 skenario, terbit v15 + inspeksi live 100% PASS",
+      "pelaksana": "Subagent Frontend QA + verifikasi koordinator pelaksana",
+      "penanggung_jawab": "Frontend QA + Orchestrator",
+      "status": "DONE"
+    }
+  ],
+  "inspeksi_konfirmasi_pasca_perbaikan_2026-12-05": {
+    "permintaan": "User: verifikasi live (1) icon.webp 512x512, (2) QA 51/51 + runUx 26/26, (3) KPI #4 bersih & reaktif, (4) kanvas 17 node 0 tabrakan, (5) Full Screen HUD/drawer 410px/jump-node/dock/Zoom-Fit",
+    "temuan_akar_masalah_ikon": "icon.webp ROOT di disk = 256x256 DAN artwork pool harness (sha c0149d5a...), BUKAN Neural Nexus — terbukti web_artifacts.build MENIMPA icon.webp root dengan ikon pool 256x256 pada SETIAP build (direproduksi 2x: sharp 512 MD5 d1f4e45e... -> build -> 256 MD5 19b43a44...). Karena itu pemulihan 512 di root tidak pernah bisa bertahan terbit; klaim live 512 pada laporan WP-V15-4 gugur di langkah publish terakhir.",
+    "perbaikan_durabel": "Favicon halaman kini menunjuk assets/icon.webp (salinan verbatim build): dihasilkan dari /tmp/v15/icon.svg via sharp resize 512x512 webp q92 — metadata webp 512x512, MD5 d1f4e45eb68f26124285e87ab80a6785; <link rel=icon sizes=512x512 href=assets/icon.webp>; kedua varian build (.space-build & .space-build-cvm) memuat berkas itu persis 512x512. Cek QA Rebranding & ikon diperbarui: mengukur naturalWidth/naturalHeight favicon secara nyata (preload Image -> window.__MC_ICON_NATURAL__; rincian cek live menampilkan 'natural favicon terukur=512x512'); teks hardcoded '256x256' dihapus.",
+    "bukti_terukur": {
+      "favicon_natural_playwright": "512x512 di 1280px dan 390px (Image independen + __MC_ICON_NATURAL__)",
+      "qa": "51/51 PASS (100%) di 1280px dan 390px, 0 pageerror (harness Playwright atas sumber persis yang diterbitkan)",
+      "runUx": "26/26 skenario tuntas di 1280px (99 dtk) dan 26/26 di 390px (99 dtk), 0 skenario gagal, scrollWidth==innerWidth; 7 temuan feedback pengguna (bukan kegagalan)",
+      "kpi4": "0 pelanggaran bounding (maks luber 0,0px), 3/3 circle fill=none; SIMULASI Rp 0 / Rp 150.000 + subteks bayangan Rp 47.350 (31,6%) sumber manual-hf; PRODUKSI Rp 47.350 / Rp 150.000 + Kartu #2 Rp 14.256 sumber API Imagen; kembali SIMULASI persis",
+      "geometri": "17 node, 0 pasangan berpotongan, celah layar min 68,5px @1280 / 19,2px @390; 50 path edge; 8 badge",
+      "fullscreen": "jalur API asli: HUD atas/bawah tampil (chip 231.700 token; Rp 0 / Rp 150.000), drawer Chat Writer 410px z-9000, jump-node writer->architect (judul berpindah, node pinned, 1 path edge-jump menyala), dock feed/gloss/anchor buka-tutup, Zoom 100%->125%->100%, Fit 100%, keluar bersih"
+    },
+    "catatan_terbuka": "icon.webp root tetap akan ditimpa harness menjadi pool 256x256 pada build berikutnya (berkas milik runtime/shell, di luar kendali halaman) — halaman tidak lagi bergantung padanya; favicon yang disajikan halaman adalah assets/icon.webp 512x512.",
+    "md5_akhir_superseded": "Entri md5_akhir WP-V15-4 untuk index.html (d68e3891...) dan js/qa-suite.js (4d7f013b...) SUDAH TIDAK BERLAKU sesudah perbaikan konfirmasi ini: index.html berubah (favicon -> assets/icon.webp, awalan MD5 baru 4d65f827... seperti dilaporkan inspeksi) dan js/qa-suite.js berubah (preload pengukur natural + predikat cek ikon diperketat, awalan MD5 baru bbd55ba9...). SINKRONISASI WP-3A-0 (2026-12-05): hash penuh pasca-perbaikan kini tercatat di semua entri md5_akhir berkas ini, dihitung ulang dari disk dengan md5sum (hukum U-09): index.html 4d65f827356f3556bdd78184ffdd58b2, js/qa-suite.js bbd55ba9b9f3f45ab37b6d578ada2155. Berkas lain (styles.css, app.js, mock-data.js, token-idr.js, rpc-client.js) tidak berubah. assets/icon.webp = MD5 d1f4e45eb68f26124285e87ab80a6785 (512x512, terverifikasi sharp + PIL + Playwright natural 512x512 dua lebar)."
+  }
+}

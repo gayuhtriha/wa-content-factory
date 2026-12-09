@@ -1,0 +1,29 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 200 OK
+Date: Sat, 05 Dec 2026 16:45:18 GMT
+Content-Type: application/json; charset=utf-8
+alt-svc: h3=":443"; ma=86400
+set-cookie: __cf_bm=I2D5BwpTm0YRiyGRJtuFKCKGKIeLtQ4c_.4skm567xA-1796489117.5279276-1.0.1.1-AU.C0dvcOvHxzJZUKfEmD8MU2TqDK_GHLHQHFUBjnglkJsc8_rXr_5pAj5P1dyu2qk9n4AfliZOLpWfENRaWkSwnkWz1mWRW.MV6boUXnIbUhaGl5tsL5R1EYHaA0F9g; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=supabase.co; Expires=Sat, 05 Dec 2026 17:15:18 GMT
+Content-Range: */*
+CF-Ray: a65485388ede5f0a-IAD
+CF-Cache-Status: DYNAMIC
+Access-Control-Allow-Origin: https://gayuh-mission-control.pages.dev
+Content-Location: /system_config?limit=1&select=id
+Server: cloudflare
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+Vary: Accept, Prefer, Range
+X-Content-Type-Options: nosniff
+access-control-expose-headers: Content-Encoding, Content-Location, Content-Range, Content-Type, Date, Location, Server, Transfer-Encoding, Range-Unit
+content-profile: public
+sb-envoy-config-version: E:2026-11-13
+sb-gateway-version: 1
+sb-jwt-alg: HS256
+sb-jwt-iss: supabase
+sb-project-ref: kjnjwgteeubcljjcjbiw
+sb-request-id: 01a24718-7f5d-77e4-922c-580e430b0291
+x-envoy-attempt-count: 1
+x-envoy-upstream-service-time: 287
+Content-Length: 2
+
+[]

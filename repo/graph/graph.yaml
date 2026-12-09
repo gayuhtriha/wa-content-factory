@@ -1,0 +1,621 @@
+# ============================================================================
+# GRAPH RESMI — WA Content Factory (Graph Engineering)
+# ============================================================================
+# Definisi graph sistem: node, edge bertipe, anchor beku, batas, dan
+# rencana penggabungan. Dokumen pendamping:
+#   - docs/LAPORAN_GRAPH_ENGINEERING.md  (pemetaan, audit kesesuaian, status)
+#   - docs/SISTEM_KOMUNIKASI_AGEN.md     (kanal sebaya — BUKAN edge produksi)
+#   - docs/BACKLOG_EKSEKUSI.md           (riwayat perbaikan yang dirujuk G-xx)
+#
+# Kaidah membaca file ini:
+#   * Edge hanya digambar bila node tujuan BENAR-BENAR membaca output
+#     node sumber (Uji Edge). Penjadwalan oleh Orchestrator BUKAN edge
+#     data — Orchestrator adalah Router, bukan mata rantai data.
+#   * Graph per run produksi adalah DAG. Satu-satunya siklus yang sah
+#     adalah Feedback Edge yang terbatas (maks putaran di `batas`) dan
+#     loop ANTAR-run Growth -> Research (lintas hari, bukan intra-run).
+#   * Anchor TIDAK boleh diubah, dilonggarkan, atau ditafsir ulang oleh
+#     agen mana pun selama run berlangsung. Perubahan anchor hanya lewat
+#     DECISION_NEEDED ke user (Human Gate).
+# ============================================================================
+
+graph:
+  id: "wa-content-factory"
+  versi: "1.1"
+  tanggal: "2026-12-05"
+  catatan_perubahan_v1_1: >-
+    WP-2 Pra-Fase-3 (ratifikasi user, seluruh PK-* disetujui): tambah node
+    story-architect (agen mandiri, menutup celah G-06) dan ops-guardian
+    (agen pendukung read-only + pelapor); revisi anchor A3 & A5 (dua
+    viewport native 1080x1920 & 1080x1350 tanpa pillarbox, ambang slide
+    > 51200 byte), A7 (7 tabel + 4 RPC + view v_error_registry +
+    qc_notes 4 kunci + platform threads), A9 (mesin utama renderer/
+    Node.js; TheFake pratinjau manual opsional); Anomaly Pause A6
+    dipisah dua kasus (metrics NULL vs anomali distribusi per platform).
+  tujuan: >-
+    Mengubah brief riset menjadi carousel cerita chat WhatsApp yang lolos
+    gerbang kualitas berlapis (lint deterministik, QC teks, QC visual),
+    diterbitkan secara idempoten ke Instagram, Threads & TikTok, lalu dianalisis
+    performanya untuk memperbaiki run berikutnya — dengan setiap hasil
+    penting melewati verifier yang tidak berbagi konteks dengan
+    pembuatnya, dan semua ambang penentu dibekukan sebagai anchor.
+  mode: >-
+    DEFINISI + ATURAN DOKUMEN (Fase 1). Eksekusi runtime paralel sejati
+    (fan-out antar cerita/slide dijalankan mesin, bukan dijadwalkan
+    serial oleh cron) adalah pekerjaan Fase 3 — lihat laporan.
+
+  batas:
+    maks_putaran_feedback:
+      revisi_writer_oleh_quality_gate: 2
+      render_ulang_oleh_visual_qc: 2
+    maks_cerita_per_hari: 2
+    maks_gambar_ai_per_cerita: 2
+    maks_hop_pesan_sebaya: 2
+    maks_konkurensi_awal: >-
+      2 cerita (mulai sempit: sama dengan budget cap harian; lebarkan
+      hanya lewat keputusan user setelah perilaku & biaya teramati)
+    berhenti_jika: >-
+      semua cerita hari itu mencapai published / pending_human /
+      failed_dlq, ATAU circuit breaker aktif (anomaly pause distribusi:
+      views < 30 pada 3 unggahan beruntun PER PLATFORM SPESIFIK -> jeda
+      kanal itu saja; metrics_24h IS NULL = gagal tarik API, dilaporkan
+      ke ops-guardian TANPA mematikan kanal lain; budget cap tercapai)
+
+  # ------------------------------------------------------------------
+  # ANCHOR BEKU — tidak dapat diubah oleh agen mana pun.
+  # ------------------------------------------------------------------
+  anchors:
+    - id: "A1"
+      nama: "Kontrak Script JSON — contracts/script-schema.json"
+      isi: >-
+        Field kanonis tunggal (duration_seconds, date_label,
+        signal_bars <= 4), if/then first_contact wajib reason,
+        established wajib conversation_history, deleted tanpa isi asli,
+        missed_call tanpa read_status.
+      dapat_diubah_oleh_agen: false
+    - id: "A2"
+      nama: "Validator deterministik pra-QC — tools/script_lint.py"
+      isi: >-
+        Validasi schema + cek mekanis (timestamp monoton & bungkus
+        tengah malam, baterai, hukum centang, kuota typo, reply_to,
+        hook <= 12 kata, riwayat established). GAGAL lint = script tidak
+        dinilai QC LLM.
+      dapat_diubah_oleh_agen: false
+    - id: "A3"
+      nama: "Cek keras visual terprogram — tools/visual_qc.py"
+      isi: >-
+        Dua viewport native dirender langsung: 1080x1920 (9:16) dan
+        1080x1350 (4:5), TANPA pillarbox dan TANPA stretch non-uniform,
+        palet WA, ukuran file slide > 51200 byte, cek data pendamping.
+        programmatic_check_score adalah prasyarat BINER (semua PASS),
+        bukan skor tawar-menawar.
+      dapat_diubah_oleh_agen: false
+    - id: "A4"
+      nama: "Ambang QC teks — Quality Gate"
+      isi: >-
+        Skor total >= 85 dengan bobot 35/25/40 (bahasa / teknis HP /
+        retensi), rubrik jangkar sub-skor, DAN lantai per komponen
+        >= 70 (anti-kompensasi, B-04).
+      dapat_diubah_oleh_agen: false
+    - id: "A5"
+      nama: "Ambang QC visual — Visual Authenticity QC"
+      isi: >-
+        Semua cek keras PASS (tanpa negosiasi skor) DAN visual_score
+        >= 90 (bobot 30/25/20/25) atas dua viewport native 1080x1920 &
+        1080x1350 (tanpa pillarbox). Panggilan vision (Hydrogen) HANYA
+        untuk cerita bergambar: image_qc pra-render ambang >= 85 +
+        verifikasi pasca-render; cerita teks murni dinilai deterministik
+        oleh visual_qc.py + validasi DOM Playwright. Cek VN-1..VN-4
+        AKTIF sebagai cek keras. Dua angka, dua nama: skor alat (A3)
+        tidak tertukar dengan skor agen ini (D-04).
+      dapat_diubah_oleh_agen: false
+    - id: "A6"
+      nama: "Circuit breaker Orchestrator"
+      isi: >-
+        Retry/revisi maks 2, render ulang maks 2, budget MAKS 2 cerita
+        unik/hari, maks 2 gambar AI/cerita. Anomaly Pause dua kasus:
+        (a) metrics_24h IS NULL (gagal tarik API) -> lapor ke
+        ops-guardian, TANPA mematikan kanal lain; (b) anomali
+        distribusi: views < 30 pada 3 unggahan beruntun PER PLATFORM
+        SPESIFIK -> jeda kanal tersebut saja, bukan seluruh sistem.
+      dapat_diubah_oleh_agen: false
+    - id: "A7"
+      nama: "Kontrak status & idempotensi database — supabase/schema.sql"
+      isi: >-
+        Skema 7 tabel (system_config, growth_memory, series, stories,
+        publish_logs, agent_run_logs, agent_messages) + 4 RPC
+        (rpc_human_gate_decision, rpc_toggle_autopilot,
+        rpc_update_system_config, rpc_manage_growth_memory) + view
+        v_error_registry + view v_token_cost_summary_idr. Akuntansi
+        biaya Rupiah (WP-IDR-1): agent_run_logs mencatat model_id,
+        input_tokens, output_tokens, cost_estimate_idr; system_config
+        memuat usd_to_idr_rate (acuan Rp 16.200) dan
+        monthly_budget_cap_idr (Rp 150.000/bulan). Enum status cerita 15 nilai + CHECK
+        constraint; UNIQUE (story_uuid, platform) di publish_logs +
+        publish_status claimed/published/failed_retryable/
+        failed_permanent; qc_notes berstruktur 4 kunci
+        text_qc/hook_qc/image_qc/visual_qc; platform publish_logs =
+        instagram/threads/tiktok.
+      dapat_diubah_oleh_agen: false
+    - id: "A8"
+      nama: "Set regresi emas — samples/KAS-001"
+      isi: >-
+        Fixture beku: setiap perubahan kontrak/renderer/aturan yang
+        menyentuhnya wajib lolos ulang script_lint + validasi schema +
+        dry render + visual_qc (Ide 3, diterapkan sebagian).
+      dapat_diubah_oleh_agen: false
+    - id: "A9"
+      nama: "Kebijakan mesin render kanonis (keputusan user, B-01; diratifikasi WP-2)"
+      isi: >-
+        Mesin render utama = renderer/ Node.js (dual-viewport native
+        1080x1920 & 1080x1350). TheFake turun menjadi pratinjau manual
+        opsional (bukan jalur produksi); HeyFake opsional hanya untuk
+        script 100% teks tanpa beat online/typing; Zeoob tetap
+        DILARANG (watermark + jam beku). Placeholder foto bukti =
+        RENDER_FAILED di luar dry-run eksplisit (B-13).
+      dapat_diubah_oleh_agen: false
+    - id: "A10"
+      nama: "Aturan riwayat percakapan (keputusan user)"
+      isi: >-
+        Default established: conversation_history mundane 3-5 bubble
+        wajib tampil di slide 1 dengan divider ganda. first_contact
+        hanya dengan first_contact_reason yang logis; tanpa keduanya
+        Quality Gate menolak berapa pun skornya.
+      dapat_diubah_oleh_agen: false
+
+  # ------------------------------------------------------------------
+  # NODE — 13 agen + 3 alat deterministik + 1 Human Gate (v1.1: + story-architect, + ops-guardian).
+  # peran memakai kosakata Graph Engineering; satu node boleh memegang
+  # peran tambahan bila dicatat jujur di `peran_tambahan`.
+  # ------------------------------------------------------------------
+  nodes:
+    - id: "orchestrator"
+      peran: "ROUTER"
+      peran_tambahan: ["SUPERVISOR"]
+      jenis: "agen (sebagian besar logika kode, bukan LLM)"
+      tugas: >-
+        Penjadwalan (06:00 produksi, 3 jam cek antrean, 23:00 growth),
+        routing status cerita, penegakan circuit breaker (anchor A6),
+        eskalasi konflik & DECISION_NEEDED ke Human Gate.
+      input: "system_config, antrean stories, publish_logs (deteksi anomaly)"
+      output: "penugasan run, transisi status, autopilot_enabled/pause_reason, notifikasi Telegram"
+      wilayah_kerja: "status cerita & system_config (satu-satunya penulis transisi status)"
+      catatan: >-
+        BUKAN mata rantai data: Orchestrator tidak menghasilkan artefak
+        yang dibaca agen lain. Edge keluarnya adalah penugasan &
+        keputusan, bukan serah terima hasil kerja (temuan G-08).
+
+    - id: "research-brief"
+      peran: "EXECUTOR"
+      jenis: "agen LLM"
+      tugas: "Riset premis & brief cerita dari growth_memory + portofolio 70/20/10"
+      input: "growth_memory (winning_hypotheses, kill_list, portfolio_ratio), topik 30 hari, system_config.active_niche"
+      output: "brief_json (stories.brief_json) + topic_summary + category"
+      wilayah_kerja: "baris stories milik cerita yang ditugaskan"
+      catatan: >-
+        Celah G-06 DITUTUP di v1.1: brief kini divalidasi story-architect
+        sebelum diteruskan ke Chat Writer; brief tidak lengkap
+        dikembalikan ke Research Brief. Kualitas brief tetap teruji
+        juga tidak langsung lewat skor QC atas script.
+
+    - id: "story-architect"
+      peran: "EXECUTOR"
+      peran_tambahan: ["VERIFIER"]
+      jenis: "agen LLM"
+      tugas: >-
+        Memvalidasi brief_json (menutup celah G-06: brief tidak lengkap
+        dikembalikan ke research-brief), merancang kerangka mini-arc
+        cerita (setup -> eskalasi -> satu reveal -> cliffhanger),
+        mengelola series.fact_book_json (buku fakta seri) dan melakukan
+        ekstraksi fakta pasca-APPROVED ke buku fakta.
+      input: "brief_json dari research-brief; series.fact_book_json (konteks seri); script APPROVED (untuk ekstraksi fakta)"
+      output: "kerangka mini-arc + brief terstruktur untuk chat-writer; series.fact_book_json terbarui; putusan validasi brief (lolos / kembalikan)"
+      wilayah_kerja: "series.fact_book_json + kerangka cerita pada baris stories yang ditugaskan (TIDAK menulis dialog final)"
+      catatan: >-
+        Agen MANDIRI sejak v1.1 (ratifikasi PK-RUTE-02): fungsi
+        perancangan arsitektur cerita dipisah dari chat-writer.
+        Model: Neon pada profil PRODUKSI / Hydrogen pada SIMULASI
+        (ikuti model_routing di agents.json).
+
+    - id: "chat-writer"
+      peran: "EXECUTOR"
+      jenis: "agen LLM"
+      tugas: "Menulis Script JSON dialog WA natural (inti 8-12 slide + ekstensi IG, mini-arc utuh, potong di reveal) dari kerangka story-architect"
+      input: "kerangka mini-arc + brief terstruktur dari story-architect; revision_notes (hanya pada putaran feedback)"
+      output: "script_json sesuai kontrak A1"
+      wilayah_kerja: "stories.script_json cerita yang ditugaskan"
+      catatan: >-
+        Skor QC adalah anchor milik verifier, BUKAN target tulis.
+        Menulis untuk memuaskan penghitung (typo, lint) alih-alih
+        penonton adalah risiko Goodhart yang dipantau outer loop
+        (temuan G-03/G-05).
+
+    - id: "tool-script-lint"
+      peran: "ANCHOR"
+      jenis: "alat deterministik (Python, tanpa LLM)"
+      tugas: "Validasi kontrak A1 + cek mekanis pra-QC (isi anchor A2)"
+      input: "script_json"
+      output: "LULUS / GAGAL + daftar pelanggaran faktual"
+      wilayah_kerja: "read-only terhadap script; tidak menulis apa pun"
+      catatan: "Fakta yang diputuskan alat ini tidak bisa dinegosiasi LLM mana pun."
+
+    - id: "quality-gate"
+      peran: "VERIFIER"
+      jenis: "agen LLM (penilaian) di atas anchor A2 + A4"
+      tugas: "Menilai script: skor 35/25/40 + lantai komponen; APPROVED/REJECTED + revision_notes per message_id"
+      input: "script_json LULUS lint + brief_json (untuk cek Detail Detektif) — TANPA riwayat penalaran Chat Writer"
+      output: "qc_score, qc_notes.text_qc, keputusan APPROVED/REJECTED"
+      wilayah_kerja: "hanya kunci qc_notes.text_qc (isolasi tulis, B-14)"
+      catatan: >-
+        Konteks bersih: yang dinilai adalah artefak, bukan proses atau
+        maksud penulis. Mode audit-delta (C-03) hanya efisiensi
+        pencatatan; keputusan akhir selalu dari script utuh putaran itu.
+
+    - id: "visual-evidence"
+      peran: "EXECUTOR"
+      jenis: "agen LLM (image generation), kondisional"
+      tugas: "Menghasilkan foto bukti mentah gaya amatir HP dari image_brief_id"
+      input: "image_brief_id dari script_json — TIDAK membaca putusan Quality Gate"
+      output: "raw_evidence.jpg per image_id (maks 2/cerita, anchor A6)"
+      wilayah_kerja: "file bukti cerita yang ditugaskan"
+      catatan: >-
+        Berjalan FAN_OUT sejajar lint/QC setelah lint LULUS (gerbang
+        murah), bukan menunggu QC LLM (Uji Edge, temuan G-01). Render
+        tetap ditahan gate QC di fan-in renderer-archivist.
+
+    - id: "renderer-archivist"
+      peran: "EXECUTOR"
+      jenis: "agen pengoperasi alat (tanpa LLM untuk render)"
+      tugas: "Memanggil mesin render kanonis (A9), memvalidasi hasil (circuit breaker render), mengarsipkan 2 lapis (Drive + bucket)"
+      input: "script_json + GATE APPROVED Quality Gate + raw_evidence (bila ada) — titik FAN_IN"
+      output: "slide JPG dual-viewport native 1080x1920 + 1080x1350 (tanpa pillarbox), gdrive_folder_url, public_image_urls"
+      wilayah_kerja: "folder arsip cerita + bucket carousel-slides"
+      catatan: "Output yang gagal verifikasi TIDAK boleh masuk fan-in ini dari cabang mana pun."
+
+    - id: "tool-renderer"
+      peran: "EXECUTOR"
+      jenis: "alat deterministik (renderer/ Node.js + Playwright + Sharp)"
+      tugas: "Merender slide dari script_json + foto terproses Sharp (JPEG 60-65% + grain) pada dua viewport native"
+      input: "script_json, foto bukti terproses"
+      output: "file JPG per slide pada 1080x1920 (9:16) dan 1080x1350 (4:5) native, tanpa pillarbox"
+      wilayah_kerja: "direktori output cerita yang sedang dirender"
+      catatan: "Satu unit kerja per slide; antar slide tidak ada edge (paralel dalam satu run renderer). TheFake hanya pratinjau manual opsional, bukan alat ini."
+
+    - id: "tool-visual-qc"
+      peran: "ANCHOR"
+      jenis: "alat deterministik (Python, tanpa LLM)"
+      tugas: "Cek keras visual terprogram atas file render (isi anchor A3)"
+      input: "file JPG master + IG (+ script_json untuk cek data pendamping)"
+      output: "programmatic_check_score + status PASS/FAIL per cek (prasyarat biner)"
+      wilayah_kerja: "read-only terhadap file render"
+      catatan: "Prasyarat bagi verifier visual, bukan masukan penalaran baginya (lihat tanpa_edge)."
+
+    - id: "visual-authenticity-qc"
+      peran: "VERIFIER"
+      jenis: "agen LLM (vision) di atas anchor A3 + A5"
+      tugas: "Menilai keaslian visual slide: cek keras + visual_score; VISUAL_PASS / VISUAL_FAIL + defects per slide"
+      input: "slide JPG + script_json acuan + laporan tool-visual-qc (fakta, bukan penalaran Renderer)"
+      output: "qc_notes.visual_qc (verdict + visual_score + defects)"
+      wilayah_kerja: "hanya kunci qc_notes.visual_qc (isolasi tulis, B-14)"
+      catatan: >-
+        Cacat berakar teks BUKAN feedback produksi ke Chat Writer —
+        jalurnya PROBLEM_REPORT lewat protokol komunikasi; node ini
+        tidak menahan render untuk menegosiasikan teks.
+
+    - id: "social-media-officer"
+      peran: "EXECUTOR"
+      peran_tambahan: ["SYNTHESIZER"]
+      jenis: "agen (logika API deterministik)"
+      tugas: "Merakit paket tayang dari output LULUS saja dan menerbitkannya secara idempoten (klaim publishing + UNIQUE, A7)"
+      input: "cerita scheduled + VISUAL_PASS + public_image_urls + caption_sosmed/first_comment (kolom stories, D-07) + jadwal"
+      output: "unggahan IG & TikTok, publish_logs (post_id, permalink, published_at), status published"
+      wilayah_kerja: "publish_logs + status publishing/published cerita yang diklaim"
+      catatan: >-
+        Peran SYNTHESIZER: paket tayang adalah fan-in dari cabang yang
+        semuanya LULUS; output GAGAL tidak dirapikan masuk. Di dalam
+        alurnya terdapat Human Gate kalibrasi (edge ke human-gate).
+
+    - id: "human-gate"
+      peran: "HUMAN_GATE"
+      jenis: "manusia (user) via Telegram / Mission Control"
+      tugas: "Persetujuan publikasi mode kalibrasi, reaktivasi DLQ, keputusan kontrak/skema/aturan bisnis (DECISION_NEEDED), perubahan anchor"
+      input: "preview cerita pending_human; proposal DECISION_NEEDED; cerita failed_dlq"
+      output: "approve / reject / keputusan — mengikat semua agen"
+      wilayah_kerja: "di luar sistem; keputusannya dicatat Orchestrator"
+      catatan: "Satu-satunya node yang boleh mengubah anchor dan menghidupkan cerita dari failed_dlq."
+
+    - id: "growth-analyst"
+      peran: "EXECUTOR"
+      peran_tambahan: ["SYNTHESIZER"]
+      jenis: "agen LLM (analitik)"
+      tugas: "Menarik metrik 24/72 jam, memperbarui growth_memory, menyusun laporan mingguan (sintesis fan-in metrik)"
+      input: "publish_logs (metrik jatuh tempo), growth_memory saat ini"
+      output: "metrics_24h/72h, growth_memory terbarui, laporan mingguan, sinyal anomaly ke Orchestrator"
+      wilayah_kerja: "growth_memory (penulis tunggal) + publish_logs.metrics_*"
+      catatan: >-
+        Keep/discard: pola hanya menjadi aturan bila >= 5 post
+        pembanding; di bawah itu observasi. Views adalah proksi, bukan
+        tujuan — pola penaik views yang mengikis kepercayaan wajib
+        ditandai (Goodhart, temuan G-04).
+
+    - id: "ops-guardian"
+      peran: "SUPERVISOR"
+      jenis: "agen pendukung (di luar pipeline produksi; kode murni + Flash-Lite hanya untuk ringkasan insiden)"
+      tugas: >-
+        Read-only + pelapor: memantau kesehatan kuota vs amplop biaya
+        Rupiah (satuan operasional tunggal IDR: realistis
+        Rp 65.000 - Rp 115.000/bulan, plafon peringatan
+        monthly_budget_cap_idr Rp 150.000/bulan, alarm serapan 80% =
+        Rp 120.000, amplop terburuk Rp 195.000/bulan, saldo awal
+        prabayar Tier 1 Rp 81.000, kurs acuan usd_to_idr_rate
+        Rp 16.200), kegagalan tarik metrik API (metrics_24h/72h IS
+        NULL), kegagalan API platform, saldo prabayar, dan peristiwa
+        pemutus arus; melaporkan ke Orchestrator/user. Ringkasan biaya
+        dibaca dari view v_token_cost_summary_idr atas kolom
+        agent_run_logs model_id, input_tokens, output_tokens,
+        cost_estimate_idr dengan rumus baku: cost_estimate_idr = round(((input_tokens / 1_000_000 * rate_in_usd) + (output_tokens / 1_000_000 * rate_out_usd) + (images_generated * rate_img_usd)) * usd_to_idr_rate, 2)
+      input: "publish_logs (metrics NULL, publish_status gagal), system_config (usd_to_idr_rate, monthly_budget_cap_idr), agent_run_logs (model_id, input_tokens, output_tokens, cost_estimate_idr), view v_token_cost_summary_idr, laporan kegagalan API"
+      output: "laporan insiden & kesehatan kuota ke Orchestrator/user (TANPA menulis status, TANPA menjeda apa pun sendiri)"
+      wilayah_kerja: "read-only terhadap semua tabel & log; tidak menulis status cerita/system_config"
+      catatan: >-
+        Agen PENDUKUNG sejak v1.1. Secara eksplisit TIDAK punya hak
+        menulis status dan TIDAK menjeda sistem; keputusan jeda tetap
+        milik Orchestrator (anchor A6) / Human Gate.
+
+    - id: "system_research_development"
+      peran: "SUPERVISOR"
+      peran_tambahan: ["OUTER_LOOP"]
+      jenis: "agen pendukung (di luar pipeline produksi)"
+      tugas: >-
+        Mengawasi graph itu sendiri: pola kegagalan >= 3x, edge
+        palsu/hilang, verifier lemah, pemeriksaan Goodhart atas metrik
+        yang dijadikan target; riset alat/cara termurah dengan protokol
+        uji; tulis-balik pembelajaran terbukti.
+      input: "agent_run_logs + qc_notes (historis), seluruh dokumen sistem, web read-only"
+      output: "laporan riset/audit di docs/research/, LEARNING_SHARE ke agen pemilik wilayah, DECISION_NEEDED ke Orchestrator"
+      wilayah_kerja: "dokumen agen (tulis-balik pembelajaran) — TIDAK menyentuh status cerita"
+      catatan: "Tidak mengubah anchor mana pun; perubahan anchor/kontrak/skema hanya diusulkan."
+
+    - id: "frontend_qa_uiux"
+      peran: "VERIFIER"
+      peran_tambahan: ["EXECUTOR"]
+      jenis: "agen pendukung (di luar pipeline produksi)"
+      tugas: "Menguji setiap fungsi frontend Space Mission Control dengan bukti (PASS/FAIL per fungsi) dan memperbaiki langsung di wilayah Space"
+      input: "Space versi terbit, masukan frontend agen lain (amplop standar), laporan user"
+      output: "laporan QA + bukti uji, perbaikan frontend + log perubahan, DECISION_NEEDED bila di luar wewenang"
+      wilayah_kerja: "HANYA frontend Space Mission Control"
+      catatan: "Putusan fungsi frontend bersifat faktual (bukti uji), bukan opini; tanpa edge ke pipeline cerita."
+
+  # ------------------------------------------------------------------
+  # EDGE — hanya yang lulus Uji Edge (tujuan membaca output sumber).
+  # ------------------------------------------------------------------
+  edges:
+    # --- Rantai produksi per cerita ---
+    - dari: "orchestrator"
+      ke: "research-brief"
+      jenis: "DATA"
+      mengangkut: "penugasan run produksi 06:00; yang dibaca Brief: system_config + growth_memory"
+    - dari: "research-brief"
+      ke: "story-architect"
+      jenis: "DATA"
+      mengangkut: "brief_json untuk divalidasi (menutup G-06)"
+    - dari: "story-architect"
+      ke: "research-brief"
+      jenis: "FEEDBACK"
+      mengangkut: "brief tidak lengkap ditolak & dikembalikan dengan daftar kekurangan (validasi brief_json)"
+      maks_putaran: 2
+      bila_melebihi: "cerita discard ke failed_dlq lewat Orchestrator (brief tidak dapat diperbaiki)"
+    - dari: "story-architect"
+      ke: "chat-writer"
+      jenis: "DATA"
+      mengangkut: "kerangka mini-arc + brief terstruktur (bukan brief mentah); chat-writer menulis dialog dari kerangka ini"
+    - dari: "story-architect"
+      ke: "quality-gate"
+      jenis: "DATA"
+      mengangkut: "kerangka mini-arc + konteks series.fact_book_json untuk cek struktur awal (konsistensi fakta & arc)"
+    - dari: "quality-gate"
+      ke: "story-architect"
+      jenis: "DATA"
+      mengangkut: "script APPROVED untuk ekstraksi fakta pasca-APPROVED ke series.fact_book_json"
+    - dari: "chat-writer"
+      ke: "tool-script-lint"
+      jenis: "DATA"
+      mengangkut: "script_json untuk validasi kontrak + cek mekanis"
+    - dari: "tool-script-lint"
+      ke: "quality-gate"
+      jenis: "GATE"
+      mengangkut: "QC hanya menilai script LULUS lint; GAGAL lint mengembalikan script ke Writer lewat Orchestrator, bukan lewat loop QC"
+    - dari: "chat-writer"
+      ke: "visual-evidence"
+      jenis: "FAN_OUT"
+      mengangkut: "image_brief_id dari script_json — sejajar lint & QC; kondisional (hanya bila ada pesan image); syarat jalan: lint LULUS"
+    - dari: "quality-gate"
+      ke: "chat-writer"
+      jenis: "FEEDBACK"
+      mengangkut: "revision_notes per message_id"
+      maks_putaran: 2
+      bila_melebihi: "cerita discard ke failed_dlq (keep/discard: penolakan berulang = buang, bukan longgarkan)"
+    - dari: "quality-gate"
+      ke: "renderer-archivist"
+      jenis: "GATE"
+      mengangkut: "APPROVED teks (skor >= 85 DAN semua komponen >= 70, anchor A4)"
+    - dari: ["chat-writer", "quality-gate", "visual-evidence"]
+      ke: "renderer-archivist"
+      jenis: "FAN_IN"
+      mengangkut: "script_json + gate APPROVED + raw_evidence (bila script bergambar); render hanya mulai bila semua yang wajib sudah siap — cabang VE boleh selesai lebih dulu, gate QC tetap menahan"
+    - dari: "renderer-archivist"
+      ke: "tool-renderer"
+      jenis: "FAN_OUT"
+      mengangkut: "satu unit kerja per slide pada dua viewport native (1080x1920 & 1080x1350, tanpa pillarbox) lewat renderer/ Node.js"
+    - dari: "tool-renderer"
+      ke: "tool-visual-qc"
+      jenis: "DATA"
+      mengangkut: "file JPG hasil render untuk cek terprogram"
+    - dari: "tool-visual-qc"
+      ke: "visual-authenticity-qc"
+      jenis: "GATE"
+      mengangkut: "semua cek keras terprogram PASS = prasyarat biner; FAIL berarti render_failed tanpa menunggu penilaian LLM"
+    - dari: "tool-renderer"
+      ke: "visual-authenticity-qc"
+      jenis: "DATA"
+      mengangkut: "slide JPG + script_json acuan untuk penilaian vision"
+    - dari: "visual-authenticity-qc"
+      ke: "renderer-archivist"
+      jenis: "FEEDBACK"
+      mengangkut: "defects per slide untuk render ulang"
+      maks_putaran: 2
+      bila_melebihi: "failed_dlq; cacat deterministik-platform DIKECUALIKAN dari loop ini — dieskalasi sebagai perbaikan template (B-16), bukan di-render ulang membabi buta"
+    - dari: "visual-authenticity-qc"
+      ke: "social-media-officer"
+      jenis: "GATE"
+      mengangkut: "VISUAL_PASS + visual_score >= 90 (anchor A5); Social tidak menerima cerita tanpa ini"
+    - dari: ["visual-authenticity-qc", "quality-gate", "human-gate"]
+      ke: "social-media-officer"
+      jenis: "FAN_IN"
+      mengangkut: "paket tayang lengkap: VISUAL_PASS + caption_sosmed/first_comment (tersalin saat APPROVED, D-07) + persetujuan manusia bila mode kalibrasi aktif; hanya output LULUS yang masuk sintesis paket"
+    # --- Human Gate kalibrasi ---
+    - dari: "social-media-officer"
+      ke: "human-gate"
+      jenis: "GATE"
+      mengangkut: "mode kalibrasi (autopilot_enabled=false): cerita berhenti di pending_human; tidak ada publikasi tanpa persetujuan manusia"
+    - dari: "human-gate"
+      ke: "social-media-officer"
+      jenis: "DATA"
+      mengangkut: "keputusan approve (-> scheduled) / reject terhadap cerita pending_human"
+    # --- Loop luar: publikasi -> analisis -> riset (antar-run) ---
+    - dari: "social-media-officer"
+      ke: "growth-analyst"
+      jenis: "DATA"
+      mengangkut: "publish_logs (post_id, permalink, metrik jatuh tempo 24/72 jam)"
+    - dari: "growth-analyst"
+      ke: "research-brief"
+      jenis: "FEEDBACK"
+      mengangkut: "growth_memory terbarui (winning_hypotheses, kill_list, optimal_posting_hours)"
+      maks_putaran: "tidak berlaku — loop ANTAR-run (harian), bukan siklus intra-run; graph per run tetap DAG"
+      bila_melebihi: "keep hanya bila >= 5 post pembanding; di bawah itu pola dicatat sebagai observasi (discard dari aturan)"
+    - dari: "growth-analyst"
+      ke: "orchestrator"
+      jenis: "DATA"
+      mengangkut: "sinyal anomaly distribusi per platform (views < 30 pada 3 unggahan beruntun) untuk anomaly pause per kanal (anchor A6); metrics NULL diteruskan terpisah ke ops-guardian"
+    # --- Routing, keputusan, pengawasan ---
+    - dari: "orchestrator"
+      ke: "social-media-officer"
+      jenis: "DATA"
+      mengangkut: "pemicu cek antrean terjadwal tiap 3 jam (routing, bukan data produksi)"
+    - dari: "human-gate"
+      ke: "orchestrator"
+      jenis: "DATA"
+      mengangkut: "reaktivasi DLQ manual (satu-satunya jalan keluar failed_dlq) + keputusan atas DECISION_NEEDED"
+    - dari: "system_research_development"
+      ke: "orchestrator"
+      jenis: "DATA"
+      mengangkut: "DECISION_NEEDED kontrak/skema/kode untuk diteruskan ke Human Gate; R&D tidak menerapkan sendiri"
+    - dari: "system_research_development"
+      ke: ["research-brief", "story-architect", "chat-writer", "quality-gate", "visual-evidence", "renderer-archivist", "visual-authenticity-qc", "social-media-officer", "growth-analyst", "frontend_qa_uiux", "ops-guardian", "orchestrator"]
+      jenis: "FAN_OUT"
+      mengangkut: "LEARNING_SHARE: tulis-balik pembelajaran terbukti ke dokumen agen pemilik wilayah (outer loop)"
+    - dari: "orchestrator"
+      ke: "frontend_qa_uiux"
+      jenis: "DATA"
+      mengangkut: "penugasan uji regresi penuh setiap ada perubahan Space"
+    - dari: "frontend_qa_uiux"
+      ke: "system_research_development"
+      jenis: "DATA"
+      mengangkut: "pola kegagalan frontend yang sistemik/berulang (bahan audit berkala)"
+    - dari: "frontend_qa_uiux"
+      ke: "orchestrator"
+      jenis: "DATA"
+      mengangkut: "DECISION_NEEDED bila masukan frontend menuntut perubahan kontrak/skema/aturan bisnis"
+    # --- Ops Guardian (pendukung read-only, v1.1) ---
+    - dari: "growth-analyst"
+      ke: "ops-guardian"
+      jenis: "DATA"
+      mengangkut: "kegagalan tarik metrik (metrics_24h/72h IS NULL) + konteks publish_logs untuk dilaporkan (kasus Anomaly Pause a)"
+    - dari: "social-media-officer"
+      ke: "ops-guardian"
+      jenis: "DATA"
+      mengangkut: "kegagalan API publikasi & publish_status failed_retryable/failed_permanent untuk audit endpoint & laporan insiden"
+    - dari: "orchestrator"
+      ke: "ops-guardian"
+      jenis: "DATA"
+      mengangkut: "penugasan pemantauan berkala kesehatan kuota, saldo prabayar & peristiwa pemutus arus (routing, bukan data produksi)"
+    - dari: "ops-guardian"
+      ke: "orchestrator"
+      jenis: "DATA"
+      mengangkut: "laporan insiden, kesehatan kuota vs amplop biaya & rekomendasi tindak lanjut (pelapor saja; keputusan jeda tetap milik Orchestrator)"
+
+  # ------------------------------------------------------------------
+  # TANPA EDGE — keputusan eksplisit hasil Uji Edge. "Tidak ada edge"
+  # sama pentingnya dengan edge: pasangan ini TIDAK saling menunggu.
+  # ------------------------------------------------------------------
+  tanpa_edge:
+    - pasangan: "visual-evidence x quality-gate"
+      alasan: "Visual Evidence tidak membaca putusan/skor QC sama sekali; keduanya hanya sama-sama membaca script_json. Menggambar edge di sini adalah edge palsu (temuan G-01)."
+    - pasangan: "render slide ke-i x render slide ke-j (i != j)"
+      alasan: "Unit slide independen penuh; paralel di dalam satu sesi/mesin render."
+    - pasangan: "cerita A x cerita B"
+      alasan: "Unit kerja terisolasi per story_uuid. Satu-satunya hal bersama adalah budget cap harian, dan itu dijaga Orchestrator sebagai batas — bukan edge data antar cerita."
+    - pasangan: "system_research_development x produksi harian"
+      alasan: "Audit R&D membaca log HISTORIS (agent_run_logs, qc_notes), tidak menunggu run yang sedang berjalan dan tidak ditunggu olehnya. Berjalan paralel penuh."
+    - pasangan: "frontend_qa_uiux x pipeline cerita"
+      alasan: "Wilayah QA Frontend adalah Space; ia tidak membaca script/story yang sedang diproduksi dan produksi tidak menunggunya."
+    - pasangan: "growth-analyst (run 23:00) x social-media-officer (cek antrean berjalan)"
+      alasan: "Growth membaca publish_logs historis yang sudah jatuh tempo, bukan output Social yang sedang berjalan pada jam yang sama."
+    - pasangan: "tool-visual-qc x penilaian LLM visual-authenticity-qc"
+      alasan: "Dua penilaian independen atas artefak yang sama. Laporan alat adalah fakta prasyarat (gate), bukan masukan penalaran yang boleh menumpulkan penilaian vision."
+    - pasangan: "chat-writer x renderer-archivist (langsung)"
+      alasan: "Writer tidak pernah menyerahkan script langsung ke Renderer; selalu lewat lint (anchor) dan gate QC. Edge langsung akan melewati dua gerbang."
+    - pasangan: "research-brief x quality-gate"
+      alasan: "Brief tidak dinilai langsung oleh QC; yang dinilai adalah script hasil Writer. Sejak v1.1 celah G-06 ditutup oleh validasi story-architect (edge research-brief -> story-architect), bukan oleh edge langsung ke Quality Gate."
+    - pasangan: "ops-guardian x status cerita / system_config (tulis)"
+      alasan: "Ops Guardian read-only + pelapor: ia membaca log & metrik dan melaporkan, tetapi TIDAK menulis status, TIDAK menjeda apa pun sendiri. Keputusan jeda tetap milik Orchestrator/Human Gate."
+    - pasangan: "story-architect x dialog final (chat-writer)"
+      alasan: "Story Architect merancang kerangka/mini-arc dan mengelola fact book; dialog final adalah wilayah chat-writer. Keduanya tidak saling menulis artefak yang sama."
+
+  # ------------------------------------------------------------------
+  # RENCANA GABUNG — konflik, sumber kebenaran, isolasi.
+  # ------------------------------------------------------------------
+  rencana_gabung:
+    konflik_fakta_terukur: >-
+      Keluaran anchor (validasi schema, script_lint, visual_qc,
+      hitungan SQL) MENANG atas penilaian LLM mana pun. Fakta terukur
+      tidak dinegosiasikan, tidak dirata-rata dengan skor.
+    konflik_penilaian: >-
+      Sengketa penilaian (skor, naturalitas, prioritas): satu pertukaran
+      tanggapan sebaya, lalu berhenti — pihak yang menolak mengirim
+      DECISION_NEEDED ke Orchestrator dengan ringkasan kedua posisi;
+      Orchestrator memutuskan hal operasional, Human Gate memutuskan
+      yang menyentuh kontrak/skema/aturan bisnis/anchor.
+    sumber_kebenaran: >-
+      Artefak dan hasil alat: isi stories/publish_logs/agent_run_logs,
+      file hasil render, laporan lint & visual_qc, dan dokumen kontrak —
+      BUKAN ringkasan, klaim, atau ingatan agen.
+    isolasi: >-
+      Unit kerja terisolasi per story_uuid. Tiap agen menulis hanya
+      wilayahnya: transisi status hanya Orchestrator, qc_notes.text_qc
+      & hook_qc hanya Quality Gate, qc_notes.image_qc hanya gerbang
+      gambar, qc_notes.visual_qc hanya Visual QC,
+      series.fact_book_json hanya Story Architect, growth_memory hanya
+      Growth Analyst. Agen pendukung tidak menulis status cerita;
+      ops-guardian read-only penuh (tidak menulis apa pun). Dua penulis
+      pada satu artefak yang sama tanpa kunci terpisah dilarang
+      (pelajaran B-14).
+    keep_discard: >-
+      Output GAGAL verifikasi tidak masuk fan-in/sintesis dalam bentuk
+      apa pun. Script REJECTED setelah 2 putaran feedback = discard ke
+      failed_dlq. Render VISUAL_FAIL setelah 2 percobaan = discard ke
+      failed_dlq. Pola growth di bawah 5 post pembanding = discard dari
+      aturan (tetap dicatat sebagai observasi).
+
+  # ------------------------------------------------------------------
+  # KOMUNIKASI SEBAYA — bukan edge produksi.
+  # ------------------------------------------------------------------
+  komunikasi_sebaya: >-
+    Pesan antar agen (PROPOSAL, PROBLEM_REPORT, RECOMMENDATION,
+    LEARNING_SHARE, dll.) berjalan di protokol
+    docs/SISTEM_KOMUNIKASI_AGEN.md dengan amplop standar dan log
+    docs/research/KOMUNIKASI_LOG.md. Pesan sebaya bersifat usulan dan
+    TIDAK digambar sebagai edge di graph ini: ia tidak mengangkut
+    output produksi dan tidak boleh mengubah status, kontrak, atau
+    anchor. Satu-satunya pengecualian struktural adalah DECISION_NEEDED,
+    yang termodelkan sebagai edge ke Orchestrator/Human Gate di atas.

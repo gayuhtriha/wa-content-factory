@@ -1,0 +1,25 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 404 Not Found
+Date: Sat, 05 Dec 2026 16:45:24 GMT
+Content-Type: application/json; charset=utf-8
+alt-svc: h3=":443"; ma=86400
+x-envoy-upstream-service-time: 9
+CF-Ray: a6548560abe8da57-EWR
+CF-Cache-Status: DYNAMIC
+Access-Control-Allow-Origin: https://gayuh-mission-control.pages.dev
+set-cookie: __cf_bm=mJl3kidf3_EV9lDQpsOfCzG0OyhocsPTMnpjPemxfA8-1796489123.9458756-1.0.1.1-Ga8RnndmaOlRq9gjohH9pkQGXY6XjCvV.pKrGkd3WfY5GJWYD6j47HNM403EllTvHd.oIxp82IUxFuVBiAoFWE.7bNvlY.40OxugH9.g39pOSDAepmDEwF9G5a6.VT6x; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=supabase.co; Expires=Sat, 05 Dec 2026 17:15:24 GMT
+Server: cloudflare
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+Vary: Accept-Encoding
+Proxy-Status: PostgREST; error=PGRST202
+X-Content-Type-Options: nosniff
+access-control-expose-headers: Content-Encoding, Content-Location, Content-Range, Content-Type, Date, Location, Server, Transfer-Encoding, Range-Unit
+sb-envoy-config-version: E:2026-11-13
+sb-gateway-version: 1
+sb-project-ref: kjnjwgteeubcljjcjbiw
+sb-request-id: 01a24718-987b-76a0-a704-c40545c9cbd3
+x-envoy-attempt-count: 1
+Transfer-Encoding: chunked
+
+{"code":"PGRST202","details":"Searched for the function public.rpc_toggle_autopilot without parameters or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.","hint":null,"message":"Could not find the function public.rpc_toggle_autopilot without parameters in the schema cache"}

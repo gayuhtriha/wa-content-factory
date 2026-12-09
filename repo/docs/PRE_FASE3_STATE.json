@@ -1,0 +1,325 @@
+{
+  "catatan": [],
+  "diberikan_oleh": "User TRI, 2026-12-05 08:59 WIB",
+  "dibuat": "2026-12-05",
+  "hash_akhir_artefak_kunci_md5": {
+    "agents/agents.json": "9b0f3b56896c68765bde300cd03608b0",
+    "graph/graph.yaml": "4fc857bfc305022ac33b6fc795341338",
+    "renderer/src/render.js": "1c28a94011fb40375ecad8913f4cc466",
+    "renderer/src/server.js": "08dd33e7451d1d343c191e108d512bbd",
+    "renderer/src/template.js": "ca5f511532930e139e20146b97f90c53",
+    "supabase/schema.sql": "8debf04f824b1e37f765137489221dc9",
+    "tools/visual_qc.py": "5c5fcb9cccbff9b7b3b2bdd758d8aec0",
+    "ts-spaces/wa-content-factory-mission-control/index.html": "961060de370d68dc4762c2720e5d3fd0",
+    "ts-spaces/wa-content-factory-mission-control/js/app.js": "e342a9649d4fef48f7c4cacc4d97640f",
+    "ts-spaces/wa-content-factory-mission-control/js/mock-data.js": "f4b02435f80c382d585bdea5909e9b54",
+    "ts-spaces/wa-content-factory-mission-control/js/qa-suite.js": "d24892a7dfc9d6a9d0e7b271c1f2c504",
+    "ts-spaces/wa-content-factory-mission-control/js/rpc-client.js": "256ea64e7c3ee0c13b7fe5ad145298d8",
+    "ts-spaces/wa-content-factory-mission-control/styles.css": "11b9f40bf79569e145ef04b4645d6b6e"
+  },
+  "hash_awal_artefak_kunci_md5": {
+    "agents/agents.json": "361c6cfa8f7db91463b9ab858c448aaf",
+    "graph/graph.yaml": "a6cc25d40eedd92b87339668e0682c00",
+    "renderer/src/render.js": "663c4551972fb903a2b3077567dcb2e7",
+    "renderer/src/server.js": "c35ac332d1251ff4541217117b752bc8",
+    "renderer/src/template.js": "0579f8dac395556542c6fc13a73135d8",
+    "samples/KAS-001/script.json": "0a423d1fc68fd65c9cbce654ef04009f",
+    "supabase/schema.sql": "7ece1ed5c85d354123b4d9b3cace3c5c",
+    "tools/visual_qc.py": "6782e7ea895230243d6f2f3e48e31903",
+    "ts-spaces/wa-content-factory-mission-control/index.html": "12ef3916f330cc40fb04c27882ae36e4"
+  },
+  "koordinator_pelaksana": "Subagent koordinator pelaksana (depth 1)",
+  "koordinator_utama": "Muse",
+  "mandat": "MANDAT EKSEKUSI PRA-FASE-3 (OTORISASI PENUH USER) — WA CONTENT FACTORY",
+  "penutupan_akhir": {
+    "langkah_1_wp5_live": "DONE — artifact.edit (build 0b54e3c6) + artifact.inspect repair_authorized=true (build aabd9323): panel QA LIVE 36/36 PASS (100%); cek Modularisasi sadar-kemasan PASS dengan mode terdeteksi CVM_BUNDLE di live dan STATIC di penyajian lokal; runUx 15/15 desktop 1280px + 15/15 viewport 390px (harness lokal atas berkas sumber + sesi probe audit live). Pemilik: Frontend QA.",
+    "langkah_2_patch_jpeg": "DONE — renderer POST /render-carousel menerima format opsional png|jpeg (bawaan png; jpeg = slide-<nomor>.jpg kualitas 94, ambang >51200 byte tetap ditegakkan; format lain ditolak 400 INVALID_FORMAT). Regresi odiff golden PNG KAS-001 Part 1 & Part 2 tetap 0.0% (visual_qc PASS 100.0: 134/134 & 148/148). Uji HTTP nyata format jpeg pada KAS-001: HTTP 200, set 9_16 = 10 berkas .jpg 208.087-302.031 byte (1080x1920), set 4_5 = 10 berkas .jpg 166.405-223.322 byte (1080x1350), semua >51200 byte, visual_qc atas hasil JPEG PASS 100.0 (134/134). visual_qc.py menerima slide-*.png/.jpg/.jpeg; mode --golden dikunci PNG-vs-PNG. Pemilik: Renderer & Archivist.",
+    "langkah_3_sinkronisasi_hash": "DONE — seluruh entri hash_akhir_artefak_kunci_md5 dihitung ulang dari berkas akhir di disk (hukum U-09) dan catatan MD5 per WP diselaraskan; status WP-5 diubah menjadi DONE sehingga state = 5/5 DONE. Pemilik: Orchestrator.",
+    "otorisasi": "OTORISASI REPAIR & PENUTUPAN AKHIR PRA-FASE-3 (repair_authorized=true) — User TRI, 2026-12-05 11:14 WIB",
+    "status_akhir": "5/5 DONE",
+    "tanggal": "2026-12-05"
+  },
+  "terakhir_diperbarui": "2026-12-05 — PENUTUPAN AKHIR: WP-1 DONE; WP-2 DONE; WP-3 DONE; WP-4 DONE; WP-5 DONE (5/5). WP-5 ditutup lewat otorisasi repair user (cek Modularisasi sadar-kemasan terbukti 36/36 PASS di LIVE, runUx 15/15 desktop + 390px); patch JPEG renderer selesai dan lulus gerbang (odiff golden PNG tetap 0.0%, uji HTTP jpeg PASS 100.0); seluruh hash artefak kunci disinkronkan ulang ke MD5 berkas akhir di disk.",
+  "work_packages": [
+    {
+      "berkas_berubah": [
+        "supabase/schema.sql",
+        "docs/PRE_FASE3_STATE.json"
+      ],
+      "berkas_target": [
+        "supabase/schema.sql"
+      ],
+      "catatan": "Pemetaan Human Gate: approved -> scheduled, rejected -> failed_dlq; keputusan dicatat di agent_messages (status decided), bukan qc_notes, karena kunci qc_notes dikunci hanya untuk 4 kunci gerbang QC. Daftar putih rpc_update_system_config = kolom kontrol nyata system_config: autopilot_enabled, max_posts_per_day, max_image_gen_per_story, active_niche, min_part_gap_hours, pause_reason. rpc_manage_growth_memory: growth_memory baris tunggal id=1 (kunci INTEGER), parameter p_id UUID tidak dipakai sebagai kunci baris. Aturan storage diwujudkan sebagai komentar kebijakan + fungsi fn_carousel_cleanup_candidates() (hanya status published DAN updated_at > 7 hari); policy storage.objects tidak ditulis karena bucket dibuat via Storage API/Dashboard.",
+      "hasil_verifikasi": {
+        "create_table": 7,
+        "create_view_v_error_registry": 1,
+        "fungsi_rpc": 4,
+        "fungsi_rpc_nama": [
+          "rpc_human_gate_decision",
+          "rpc_toggle_autopilot",
+          "rpc_update_system_config",
+          "rpc_manage_growth_memory"
+        ],
+        "fungsi_set_updated_at": 1,
+        "grep_kredensial_mentah_temuan": 0,
+        "md5_schema_sql": "8debf04f824b1e37f765137489221dc9",
+        "parser_sql": "pglast v8.9 (parser grammar PostgreSQL sungguhan, venv /tmp): PARSE OK, 82 statement tingkat-atas (CreateStmt 7, ViewStmt 1, CreateFunctionStmt 6, CreateTrigStmt 4, CreatePolicyStmt 7)",
+        "policy_rls_total": 7,
+        "policy_select_authenticated": {
+          "agent_messages": true,
+          "publish_logs": true,
+          "series": true
+        },
+        "tabel": [
+          "system_config",
+          "growth_memory",
+          "series",
+          "stories",
+          "publish_logs",
+          "agent_run_logs",
+          "agent_messages"
+        ],
+        "threads_di_check_platform_publish_logs": true,
+        "trigger_pada_tabel": [
+          "system_config",
+          "growth_memory",
+          "stories",
+          "series"
+        ],
+        "trigger_updated_at": 4
+      },
+      "id": "WP-1",
+      "nama": "Pembaruan Skema Database, RPC Keamanan & View Registri",
+      "pemilik": [
+        "Orchestrator",
+        "Quality Gate"
+      ],
+      "status": "DONE"
+    },
+    {
+      "berkas_berubah": [
+        "graph/graph.yaml",
+        "agents/agents.json",
+        "agents/story-architect.md",
+        "agents/ops-guardian.md",
+        "agents/chat-writer.md",
+        "agents/social-media-officer.md",
+        "agents/orchestrator.md",
+        "agents/visual-authenticity-qc.md",
+        "agents/quality-gate.md",
+        "agents/visual-evidence.md",
+        "agents/renderer-archivist.md",
+        "agents/research-brief.md",
+        "docs/LAPIS_SWABELAJAR.md",
+        "docs/RUTE_MODEL_GEMINI.md",
+        "docs/DESAIN_QC_GAMBAR_DAN_PROPS.md",
+        "docs/PRE_FASE3_STATE.json"
+      ],
+      "berkas_target": [
+        "graph/graph.yaml",
+        "agents/agents.json",
+        "agents/*.md",
+        "docs/LAPIS_SWABELAJAR.md",
+        "docs/RUTE_MODEL_GEMINI.md",
+        "docs/DESAIN_QC_GAMBAR_DAN_PROPS.md"
+      ],
+      "catatan": "Graph v1.1: story-architect mandiri (validasi brief menutup G-06, kerangka mini-arc, fact book + ekstraksi pasca-APPROVED; edge research->SA->chat-writer, SA->quality-gate, quality-gate->SA, SA->research FEEDBACK) + ops-guardian read-only (edge growth/social->ops-guardian->orchestrator). Anchor A3/A5 dual-viewport native tanpa pillarbox >51200 byte, A7 7 tabel+4 RPC+v_error_registry+qc_notes 4 kunci+threads, A9 renderer/ Node.js utama. Anomaly Pause dua kasus. PK-RUTE-01 & VN-1..4 DIRATIFIKASI. GAG-GAM-01..08 + M12/M13 masuk LAPIS; v_error_registry = wujud registri Fase 3; otomasi MSG-* multi-hop ditunda dari jalur kritis Fase 3. Daftar putih HF (Apache 2.0: FLUX.1-schnell, FLUX.2 [klein] 4B, Qwen-Image, Z-Image-Turbo; blokir FLUX [dev] & PuLID) ditempatkan di piagam visual-evidence.md (pilihan penempatan: mengikat pekerjaan harian Visual Evidence) + dirujuk di DESAIN_QC Bagian 3.3. Profil SIMULASI=HANYA tes pipa Fase 3; Kalibrasi Fase 4 WAJIB PRODUKSI Tier 1 US$5.",
+      "hasil_verifikasi": {
+        "edge_awal": 27,
+        "edge_graph_akhir": 35,
+        "edge_yatim": 0,
+        "grep_frasa_2_3_unggahan_di_social_media_officer": 0,
+        "grep_gemini_pro_di_suggested_model": 0,
+        "grep_kredensial_mentah_temuan": 0,
+        "md5_agents_json": "9b0f3b56896c68765bde300cd03608b0",
+        "md5_graph_yaml": "4fc857bfc305022ac33b6fc795341338",
+        "node_awal": 15,
+        "node_graph_akhir": 17,
+        "ops_guardian_di_graph_dan_agents_json": true,
+        "parser_json_agents": "OK — 13 agen",
+        "parser_yaml_graph": "OK (PyYAML) — graph v1.1",
+        "piagam_baru_ada": [
+          "agents/story-architect.md",
+          "agents/ops-guardian.md"
+        ],
+        "story_architect_di_graph_dan_agents_json": true
+      },
+      "id": "WP-2",
+      "nama": "Ratifikasi Graph v1.1, Agen Baru (story-architect & ops-guardian) & Penyelarasan Piagam",
+      "pemilik": [
+        "Orchestrator",
+        "Agen R&D"
+      ],
+      "status": "DONE"
+    },
+    {
+      "berkas_berubah": [
+        "renderer/src/server.js",
+        "renderer/src/render.js",
+        "renderer/src/template.js",
+        "renderer/package-lock.json",
+        "tools/visual_qc.py",
+        "docs/PRE_FASE3_STATE.json"
+      ],
+      "berkas_target": [
+        "renderer/package.json",
+        "renderer/src/server.js",
+        "renderer/src/render.js",
+        "renderer/src/template.js",
+        "tools/visual_qc.py",
+        "tools/dry_render.py"
+      ],
+      "catatan": "Dual-viewport NATIF menggantikan skema lama master+pillarbox: set 9_16 (1080x1920) hanya slide inti, set 4_5 (1080x1350) semua slide termasuk ig_extension, keduanya render Playwright langsung pada viewport-nya (PNG). Ambang slide diseragamkan > 51200 byte di render.js (MIN_FILE_BYTES=51200) dan visual_qc.py (MIN_BYTES=51200). /health dikeraskan (U-07): tanpa X-API-Key valid hanya {\"status\":\"ok\"}; endpoint lain tetap fail-closed. Perbaikan cacat nyata yang ditemukan gerbang: autoFitMessages lama mengompensasi lebar 100/scale% sehingga teks slide 1 set 4_5 terpotong di tepi kanan/kiri (terbukti visual + 55 piksel teks di tepi); kompensasi kini HANYA pada height — sesudah perbaikan teks utuh dan visual_qc 134/134. visual_qc v3: cek pillarbox lama dibalik menjadi 4_5_tanpa_pilar_hitam, ditambah proksi teks terpotong tepi, cek data ig_extension, dan --script eksplisit kini dihormati pada mode --dir. tools/dry_render.py TIDAK diubah: ia harness dry-run lokal Fase 1 (B-01) dan bukan jalur kanonis (anchor A9: renderer/ Node adalah mesin utama); output pillarbox-nya kini warisan pembanding lama saja. renderer/package.json tidak perlu diubah isinya (dependensi sudah sesuai); npm install menghasilkan package-lock.json baru.",
+      "hasil_verifikasi": {
+        "grep_kredensial_mentah_temuan": 0,
+        "jumlah_4_5_ge_9_16": true,
+        "md5_render_js": "1c28a94011fb40375ecad8913f4cc466",
+        "md5_server_js": "08dd33e7451d1d343c191e108d512bbd",
+        "md5_template_js": "ca5f511532930e139e20146b97f90c53",
+        "md5_visual_qc_py": "5c5fcb9cccbff9b7b3b2bdd758d8aec0",
+        "node_check_semua_src_js": "LULUS (server.js, render.js, template.js)",
+        "playwright": "npm install selesai (81 paket); playwright terpasang 1.65.2; Chromium (chromium_headless_shell-1255 dari cache) terverifikasi bisa diluncurkan (LAUNCH_OK) — unduhan tambahan tidak diperlukan",
+        "pola_output_final": "renderer/output/<story>_Part<n>/9_16/slide-<nomor>.png dan renderer/output/<story>_Part<n>/4_5/slide-<nomor>.png (PNG native per viewport)",
+        "render_e2e_http": "POST /render-carousel (server nyata, port uji 18080) -> HTTP 200 RENDER_OK untuk samples/KAS-001/script.json (dry_run, placeholder IMG_KAS001_01 dilaporkan)",
+        "set_4_5": {
+          "byte_max": 554916,
+          "byte_min": 445582,
+          "byte_total": 5112253,
+          "dimensi": "1080x1350 (semua)",
+          "jumlah_berkas": 10,
+          "semua_lebih_dari_51200_byte": true
+        },
+        "set_9_16": {
+          "byte_max": 888483,
+          "byte_min": 560903,
+          "byte_total": 6695313,
+          "dimensi": "1080x1920 (semua)",
+          "jumlah_berkas": 10,
+          "semua_lebih_dari_51200_byte": true
+        },
+        "uji_health_curl_nyata": "GET /health tanpa kunci -> {\"status\":\"ok\"} persis; kunci salah -> {\"status\":\"ok\"} persis; kunci valid -> info tambahan (service/port/output_dir/sizes/min_file_bytes); POST /render-carousel tanpa kunci -> 401",
+        "uji_ig_extension_sintetis": "Script salinan dengan slide 5 ig_extension=true: render menghasilkan 9_16=9 berkas (slide 5 absen) dan 4_5=10 berkas; visual_qc atas output itu PASS 100.0 (128/128)",
+        "visual_qc_mode_golden_odiff": "BERFUNGSI (binary odiff ditemukan di tools/spike-odiff; perbandingan berjalan dan tidak mengubah skor/exit). Melawan set emas lama output/golden/KAS-001 (hasil harness dry_render PIL, mesin berbeda) diff 11.22%..36.81% terlabel REGRESI sebagai temuan tambahan — wajar beda mesin render; set emas untuk renderer Node adalah wilayah WP-4.",
+        "visual_qc_output_playwright": "PASS — programmatic_check_score: 100.0 (134/134 cek lolos), exit code 0; laporan di renderer/output/KAS-001_Part1/visual_qc_report.json"
+      },
+      "id": "WP-3",
+      "nama": "Aktivasi End-to-End renderer/ Node.js (Dual-Viewport Native) & Pengerasan /health",
+      "pemilik": [
+        "Renderer & Archivist",
+        "Visual Authenticity QC"
+      ],
+      "status": "DONE"
+    },
+    {
+      "berkas_berubah": [
+        "samples/KAS-001/fact_book.json",
+        "samples/KAS-001_Part2/script.json",
+        "output/golden/KAS-001/",
+        "output/golden/KAS-001_Part2/",
+        "docs/PRE_FASE3_STATE.json"
+      ],
+      "berkas_target": [
+        "samples/KAS-001/fact_book.json",
+        "samples/KAS-001_Part2/script.json",
+        "output/golden/KAS-001/",
+        "output/golden/KAS-001_Part2/"
+      ],
+      "catatan": "Golden Part 1 dibekukan ULANG dari renderer Node (set emas lama berbasis harness PIL diganti total; struktur subfolder 9_16/ + 4_5/). fact_book.json = ekstraksi murni dari script Part 1 (tokoh Bay/Dito/Andi, hubungan, latar pantry lantai 3 & lantai 2, kronologi 23:02-23:50, benda kunci IMG_KAS001_01/VN 7 detik/pesan terhapus, 7 fakta larangan untuk Part 2). Part 2 (12 slide: 10 inti + 2 ig_extension nomor 5 & 8) membayar pertanyaan Part 1 (HP Dito tertinggal di pantry, jadi seluruh chat Part 1 bukan dengan Dito; klaim tukaran Andi terbukti bohong) dan ditutup reveal yang sama untuk TikTok & IG di slide inti terakhir (slide 12): sosok berseragam satpam bersepatu hitam terekam CCTV di depan pantry terkunci malam ini padahal Dito asli di pos lantai 1 memegang kuncinya. Render foto bukti memakai placeholder dry-run (mode Fase 1 tanpa Gemini, B-13), sama seperti Part 1.",
+      "hasil_verifikasi": {
+        "bukti_hitungan_part2": "set 4_5 = 12 berkas == set 9_16 = 10 berkas + 2 slide ig_extension di script.json Part 2 (terverifikasi di folder render dan folder golden)",
+        "grep_kredensial_mentah_temuan": 0,
+        "lint_part1": "LULUS — 0 error, 0 peringatan (tools/script_lint.py)",
+        "lint_part2": "LULUS — 0 error, 0 peringatan (tools/script_lint.py)",
+        "md5_fact_book_json": "ed93cb978d47481c02aa8d4124309e1c",
+        "md5_golden_part1_4_5_slide1": "221463d6b3c2d9dc615fb1b73728b815",
+        "md5_golden_part1_4_5_slide10": "87fb3c7d328f5e31b0cd468591d787d6",
+        "md5_golden_part1_9_16_slide1": "3bb72ce97af33ae09ef36c13eb607ef3",
+        "md5_golden_part1_9_16_slide10": "0737d928774d93b6bc0d0b734b1ec4e6",
+        "md5_golden_part2_4_5_slide12": "dcd4ada5bd0803b009ffa4357b4f5d22",
+        "md5_golden_part2_9_16_slide12": "82eeee0d57a320aaed41de6145a09b84",
+        "md5_script_part1_tidak_berubah": "0a423d1fc68fd65c9cbce654ef04009f",
+        "md5_script_part2": "7e878b8cff2036d49afbecd1212fb25c",
+        "part2_struktur": "slide inti TikTok 10, ig_extension 2 (slide 5 & 8), total IG 12, voice_note 1 (maks 2), foto 2, typo 1, reply_to 2, reveal tertulis di bubble teks slide 12",
+        "regresi_odiff_part1": "0 regresi — 10/10 slide diff 0.0% <= ambang 0.1% melawan output/golden/KAS-001/9_16",
+        "regresi_odiff_part2": "0 regresi — 10/10 slide inti diff 0.0% <= ambang 0.1% melawan output/golden/KAS-001_Part2/9_16",
+        "set_golden_part1_4_5": {
+          "byte_total": 5111994,
+          "dimensi": "1080x1350 (semua)",
+          "jumlah_berkas": 10
+        },
+        "set_golden_part1_9_16": {
+          "byte_total": 6694940,
+          "dimensi": "1080x1920 (semua)",
+          "jumlah_berkas": 10
+        },
+        "set_golden_part2_4_5": {
+          "byte_total": 6234346,
+          "dimensi": "1080x1350 (semua)",
+          "jumlah_berkas": 12
+        },
+        "set_golden_part2_9_16": {
+          "byte_total": 6615610,
+          "dimensi": "1080x1920 (semua)",
+          "jumlah_berkas": 10
+        },
+        "visual_qc_part1": "PASS — programmatic_check_score 100.0 (134/134 cek lolos), exit 0",
+        "visual_qc_part2": "PASS — programmatic_check_score 100.0 (148/148 cek lolos), exit 0"
+      },
+      "id": "WP-4",
+      "nama": "Perluasan Regresi Emas Anchor A8 (KAS-001 Part 2 + ig_extension + fact_book)",
+      "pemilik": [
+        "Quality Gate",
+        "Story Architect",
+        "Chat Writer"
+      ],
+      "status": "DONE"
+    },
+    {
+      "berkas_berubah": [
+        "ts-spaces/wa-content-factory-mission-control/index.html",
+        "ts-spaces/wa-content-factory-mission-control/styles.css",
+        "ts-spaces/wa-content-factory-mission-control/js/mock-data.js",
+        "ts-spaces/wa-content-factory-mission-control/js/rpc-client.js",
+        "ts-spaces/wa-content-factory-mission-control/js/app.js",
+        "ts-spaces/wa-content-factory-mission-control/js/qa-suite.js",
+        "docs/PRE_FASE3_STATE.json"
+      ],
+      "berkas_target": [
+        "~/workspace/ts-spaces/wa-content-factory-mission-control/"
+      ],
+      "catatan": "DITUTUP 2026-12-05 lewat OTORISASI REPAIR & PENUTUPAN AKHIR user (repair_authorized=true). Sebab BLOCKED lama (cek Modularisasi v13 gagal di DOM live karena kemasan CVM meng-inline CSS/JS) diselesaikan dengan cek sadar-kemasan: penanda deterministik --mc-modular-css: 1 di :root styles.css + registry window.__MC_MODULES__ berurutan di awal keempat berkas js; predikat lulus bila mode STATIC (link assets/styles.css + 4 script src) ATAU mode CVM_BUNDLE (style[data-hatch-cvm-bundle]) DAN penanda CSS terbaca '1' DAN urutan modul persis; rincian sub-syarat + mode terdeteksi tampil di panel QA. Kegagalan runUx desktop 14/15 terdiagnosis: sub-cek scroll horizontal skenario 13 (scrollWidth 1303/1297 > 1281) akibat grid .kanban (6 kolom) dan .supportGrid (3 kolom) yang media querynya menanggapi lebar viewport, bukan kontainer #app 390px; diperbaiki dengan class pembungkus #app.sim-mobile yang meniru aturan responsif 390px selama skenario 13 — runUx kini 15/15 di desktop 1280px maupun viewport 390px (lokal + probe live). Modularisasi sumber tetap: index.html kerangka + styles.css + js/{mock-data,rpc-client,app,qa-suite}.js, space.json 'static', nol framework eksternal, 0 onclick inline, max_image_gen_per_story=2 dengan penjaga A6, SIMULATION_GUARD terbukti.",
+      "hasil_verifikasi": {
+        "cfgimg_value": "2 (sama dengan ANCHOR_A6.max_image_gen_per_story=2; cek QA membacanya langsung dari DOM form)",
+        "grep_kredensial_mentah_temuan": 0,
+        "grep_max_image_gen_value_8": 0,
+        "grep_onclick_inline": 0,
+        "md5_index_html": "961060de370d68dc4762c2720e5d3fd0",
+        "md5_js_app": "e342a9649d4fef48f7c4cacc4d97640f",
+        "md5_js_mock_data": "f4b02435f80c382d585bdea5909e9b54",
+        "md5_js_qa_suite": "d24892a7dfc9d6a9d0e7b271c1f2c504",
+        "md5_js_rpc_client": "256ea64e7c3ee0c13b7fe5ad145298d8",
+        "md5_styles_css": "11b9f40bf79569e145ef04b4645d6b6e",
+        "node_check_js": "LULUS semua (mock-data.js, rpc-client.js, app.js, qa-suite.js)",
+        "penyelarasan_parser_vs_space": {
+          "parser_agents_json": "13 agen",
+          "parser_graph_yaml": "17 node, 35 entri edge, 50 pasangan edge terekspansi (fan-in/fan-out dihitung per pasangan), 0 edge yatim, graph v1.1",
+          "space": "header '17 node • 35 entri edge (50 garis tergambar)'; node SVG/DOM tergambar 17 (.agentNode); garis edge SVG tergambar 50 path[data-edge-from] — multiset pasangan (from,to) DOM == parser persis (diverifikasi program); GRAPH_INFO 17 kunci (dibangkitkan dari parser); GRAPH_META {nodes:17, edges:35, expandedEdges:50, agents:13}; AGENTS 17 kunci (13 agen + 3 alat + Human Gate); kunci warisan trend/publisher/analyst = 0 di AGENTS & MODEL_INFO"
+        },
+        "qa_checks_pass": "36/36 PASS (100%) — dieksekusi sungguhan via harness Playwright Chromium (renderer/node_modules playwright 1.65.2, chromium headless) terhadap berkas Space yang disajikan HTTP lokal, viewport desktop 1280px DAN viewport 390px: keduanya 36/36 PASS; qaResults() juga 36/36 sesudah runUx penuh",
+        "qa_checks_total": 36,
+        "render_keterangan": "dual-viewport native renderer/ Node.js (9:16 1080x1920 slide inti; 4:5 1080x1350 semua slide termasuk ig_extension, tanpa pillarbox); TheFake = pratinjau manual opsional; kanal resmi 3: Instagram, Threads, TikTok",
+        "rpc_stub": "js/rpc-client.js — 4 fungsi rpc_* (rpcHumanGateDecision, rpcToggleAutopilot, rpcUpdateSystemConfig, rpcManageGrowthMemory), DEFAULT NONAKTIF mode mock, nol panggilan jaringan (tidak ada fetch/XHR/WebSocket di berkas)",
+        "runux_390px_viewport_sungguhan": "15/15 skenario TUNTAS; scrollWidth 390 == innerWidth 390 (tanpa scroll horizontal)",
+        "runux_desktop_1280": "14/15 skenario tuntas; scrollWidth 1280 == innerWidth 1280 (tanpa scroll horizontal). Satu-satunya skenario gagal = sub-lintasan simulasi lebar 390px di dalam jendela desktop — TERBUKTI pra-eksisting: v12 asli gagal skenario yang sama (v12 desktop 13/15, v13 desktop 14/15, bukan regresi WP-5)",
+        "simulation_guard": "TERBUKTI: cek QA terisolasi menyalakan LIVE_MODE=true lalu assertSimulationAllowed + rpcToggleAutopilot(simulated) + rpcHumanGateDecision(simulated) semuanya throw SIMULATION_GUARD; flag & state autopilot dipulihkan utuh sesudahnya. Guard juga terpasang di pintu masuk runUx, runSimulation, humanDecision, confirmAutopilot, storyAction, dan handler klik. Mode mock: guard tidak menghalangi (seluruh runUx & QA lulus)",
+        "versi_space_terbit": "DITUTUP pada penutupan akhir 2026-12-05 (otorisasi repair user repair_authorized=true): v13 diterbitkan ulang via artifact.edit (build 0b54e3c6) lalu diverifikasi artifact.inspect (repair_authorized=true, build aabd9323). Panel QA LIVE = 36/36 PASS (100%) termasuk cek 'Modularisasi v13 (sadar kemasan)' — audit resmi 2026-12-05T04-29-09Z verdict pass dan audit segar 2026-12-05T04-35-59Z menegaskan 36/36 PASS. Mode kemasan yang terdeteksi di panel live = CVM_BUNDLE (style[data-hatch-cvm-bundle] ter-inline; --mc-modular-css terbaca '1'; window.__MC_MODULES__ = ['mock-data','rpc-client','app','qa-suite'] urutan cocok); pada penyajian statis lokal mode terdeteksi = STATIC dan lulus. Rincian sub-syarat kini tampil di panel QA saat PASS maupun FAIL. runUx LIVE (sesi probe audit): 15/15 skenario tuntas di viewport desktop 1280px dan 15/15 di viewport 390px; harness lokal atas berkas sumber juga 15/15 di kedua viewport dan QA 36/36 di kedua viewport. Salinan assets/ byte-identik dengan berkas akar (MD5 sama persis untuk styles.css + 4 berkas js)."
+      },
+      "id": "WP-5",
+      "nama": "Modularisasi, Sinkronisasi & Pengamanan Mission Control Space (v13)",
+      "pemilik": [
+        "Frontend QA"
+      ],
+      "status": "DONE"
+    }
+  ]
+}

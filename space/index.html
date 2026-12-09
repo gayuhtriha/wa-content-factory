@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="color-scheme" content="dark"/>
+<link rel="icon" type="image/webp" sizes="512x512" href="assets/icon.webp"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%20%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22nnBg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23060A12%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23101C2E%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22nnAc%22%20gradientUnits%3D%22userSpaceOnUse%22%20x1%3D%2260%22%20y1%3D%22256%22%20x2%3D%22452%22%20y2%3D%22256%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%2335C48D%22%2F%3E%3Cstop%20offset%3D%220.52%22%20stop-color%3D%22%2338BDF8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23F59E0B%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%2214%22%20y%3D%2214%22%20width%3D%22484%22%20height%3D%22484%22%20rx%3D%22118%22%20fill%3D%22url%28%23nnBg%29%22%20stroke%3D%22%23263449%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22182%22%20fill%3D%22none%22%20stroke%3D%22%231E2C3F%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%223%2012%22%20opacity%3D%220.7%22%2F%3E%3Cline%20x1%3D%22336%22%20y1%3D%22141%22%20x2%3D%22232%22%20y2%3D%22118%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22232%22%20y1%3D%22118%22%20x2%3D%22135%22%20y2%3D%22186%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22135%22%20y1%3D%22186%22%20x2%3D%22116%22%20y2%3D%22256%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22116%22%20y1%3D%22256%22%20x2%3D%22166%22%20y2%3D%22363%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22166%22%20y1%3D%22363%22%20x2%3D%22268%22%20y2%3D%22395%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22268%22%20y1%3D%22395%22%20x2%3D%22363%22%20y2%3D%22346%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22363%22%20y1%3D%22346%22%20x2%3D%22368%22%20y2%3D%22322%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22368%22%20y1%3D%22322%22%20x2%3D%22368%22%20y2%3D%22256%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22368%22%20y1%3D%22256%22%20x2%3D%22256%22%20y2%3D%22256%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Cline%20x1%3D%22256%22%20y1%3D%22256%22%20x2%3D%22268%22%20y2%3D%22395%22%20stroke%3D%22url%28%23nnAc%29%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.85%22%2F%3E%3Ccircle%20cx%3D%22336%22%20cy%3D%22141%22%20r%3D%2217%22%20fill%3D%22%230B1420%22%20stroke%3D%22%2335C48D%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22232%22%20cy%3D%22118%22%20r%3D%2217%22%20fill%3D%22%230B1420%22%20stroke%3D%22%2338BDF8%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22135%22%20cy%3D%22186%22%20r%3D%2217%22%20fill%3D%22%230B1420%22%20stroke%3D%22%23F59E0B%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22116%22%20cy%3D%22256%22%20r%3D%2217%22%20fill%3D%22%230B1420%22%20stroke%3D%22%2335C48D%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22166%22%20cy%3D%22363%22%20r%3D%2217%22%20fill%3D%22%230B1420%22%20stroke%3D%22%2338BDF8%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22268%22%20cy%3D%22395%22%20r%3D%2217%22%20fill%3D%22%230B1420%22%20stroke%3D%22%23F59E0B%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22363%22%20cy%3D%22346%22%20r%3D%2217%22%20fill%3D%22%230B1420%22%20stroke%3D%22%2335C48D%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22368%22%20cy%3D%22256%22%20r%3D%2215%22%20fill%3D%22%230B1420%22%20stroke%3D%22%2338BDF8%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22368%22%20cy%3D%22322%22%20r%3D%2213%22%20fill%3D%22%230B1420%22%20stroke%3D%22%23F59E0B%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%2220%22%20fill%3D%22url%28%23nnAc%29%22%20stroke%3D%22%230B1420%22%20stroke-width%3D%224%22%2F%3E%3C%2Fsvg%3E"/>
+<title>Gayuh's Automated Multi-Agent Content Creator — Mission Control</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<div id="app">
+<header class="topbar">
+  <div class="brand">
+    <div class="logo brandMark" id="hudBrand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" ><defs><linearGradient id="nnBgT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#060A12"/><stop offset="1" stop-color="#101C2E"/></linearGradient><linearGradient id="nnAcT" gradientUnits="userSpaceOnUse" x1="60" y1="256" x2="452" y2="256"><stop offset="0" stop-color="#35C48D"/><stop offset="0.52" stop-color="#38BDF8"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><rect x="14" y="14" width="484" height="484" rx="118" fill="url(#nnBgT)" stroke="#263449" stroke-width="2"/><circle cx="256" cy="256" r="182" fill="none" stroke="#1E2C3F" stroke-width="2" stroke-dasharray="3 12" opacity="0.7"/><line x1="336" y1="141" x2="232" y2="118" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="232" y1="118" x2="135" y2="186" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="135" y1="186" x2="116" y2="256" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="116" y1="256" x2="166" y2="363" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="166" y1="363" x2="268" y2="395" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="268" y1="395" x2="363" y2="346" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="363" y1="346" x2="368" y2="322" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="368" y1="322" x2="368" y2="256" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="368" y1="256" x2="256" y2="256" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="256" y1="256" x2="268" y2="395" stroke="url(#nnAcT)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><circle cx="336" cy="141" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="232" cy="118" r="17" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="135" cy="186" r="17" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="116" cy="256" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="166" cy="363" r="17" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="268" cy="395" r="17" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="363" cy="346" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="368" cy="256" r="15" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="368" cy="322" r="13" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="256" cy="256" r="20" fill="url(#nnAcT)" stroke="#0B1420" stroke-width="4"/></svg></div>
+    <div><b>Gayuh's Automated Multi-Agent Content Creator</b><span>Mission Control &bull; Closed-Loop Multi-Agent Studio</span></div>
+  </div>
+  <div class="pills">
+    <span class="pill sim" id="modePill" title="MOCK = data contoh di halaman ini saja • LIVE = data sungguhan dari database"><span class="dotp"></span><span id="modePillText">MOCK — data simulasi</span></span>
+    <span class="pill live" id="autoPill"><span class="dotp"></span><span id="autoPillText">MODE KALIBRASI</span></span>
+    <span class="pill">KAS-001 &bull; mistis_pov</span>
+  </div>
+</header>
+
+<div class="commandBar">
+  <div class="stepper" role="img" aria-label="Stepper fase: Fase 1 selesai, Fase 2 selesai, Pra-Fase-3 selesai, Siap Fase 3 berikutnya">
+    <span class="stepItem done"><span class="stepIc"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>Fase 1</span><span class="stepLine"></span>
+    <span class="stepItem done"><span class="stepIc"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>Fase 2</span><span class="stepLine"></span>
+    <span class="stepItem done"><span class="stepIc"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>Pra-Fase-3</span><span class="stepLine"></span>
+    <span class="stepItem next"><span class="stepIc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg></span>Siap Fase 3</span>
+  </div>
+  <div class="profileSwitch" aria-label="Sakelar profil aktif">
+    <button class="pfBtn active" id="pfSim" data-action="profile" data-profile="SIMULASI">SIMULASI<small>Rp 0 &bull; Free Tier</small></button>
+    <button class="pfBtn" id="pfProd" data-action="profile" data-profile="PRODUKSI">PRODUKSI<small>Tier 1 &bull; Rupiah</small></button>
+    <button class="btn cmdkBtn" data-action="palette-open"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Pencarian Cepat <span style="color:var(--muted);font-size:11px">Ctrl+K</span></button>
+    <button class="btn cmdkBtn" id="fsToggleBtn" data-action="fs-toggle" aria-pressed="false"><svg class="ic sm" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>Toggle Layar Penuh <span style="color:var(--muted);font-size:11px">F</span></button>
+    <button type="button" class="btn cmdkBtn" id="modeBtn" data-action="mode-menu" aria-haspopup="true">Mode: MOCK</button>
+    <button type="button" class="btn cmdkBtn" id="authBtn" data-action="auth-open">Masuk Admin</button>
+  </div>
+  <div id="modeMenu" role="menu" aria-label="Pilih mode data">
+    <button type="button" class="modePick active" data-action="mode-pick" data-mode="mock">MOCK (simulasi)<small>Data contoh di halaman ini saja — aman untuk uji coba.</small></button>
+    <button type="button" class="modePick" data-action="mode-pick" data-mode="live-anon">LIVE baca saja<small>Data sungguhan dari database — hanya membaca, simulasi dikunci.</small></button>
+    <button type="button" class="modePick" data-action="mode-pick" data-mode="live-auth">LIVE + Masuk Admin<small>Data sungguhan + bisa mengubah (setuju/tolak cerita, simpan pengaturan).</small></button>
+    <button type="button" class="modePick" data-action="conn-open">Pengaturan koneksi…<small>Isi / ubah alamat database &amp; kunci publik — tersimpan di browser ini saja, dipakai bila nilai bawaan belum terpasang.</small></button>
+  </div>
+</div>
+
+<div class="bento">
+  <button class="bentoCard kpiCard" data-action="kpi-jump" data-tab="pipeline"><small>1 &bull; Pipeline Aktif <span>klik: Pipeline</span></small><strong class="bentoVal"><span id="statStories">8</span> episode</strong><span class="bentoSub">1 menunggu approval kamu &bull; <span id="statRuns">12</span> run hari ini (simulasi)</span><span class="miniBars" id="kpiColBars" aria-hidden="true"></span></button>
+  <button class="bentoCard kpiCard" data-action="kpi-jump" data-tab="system"><small>2 &bull; Token &amp; Estimasi Biaya Hari Ini <span>klik: System</span></small><strong class="bentoVal" id="kpiCost">Rp 0</strong><span class="bentoSub" id="kpiTokens">Token masuk 0 &bull; keluar 0 &bull; gambar 0</span><svg class="spark" width="100%" height="26" viewBox="0 0 120 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,20 15,17 30,18 45,13 60,15 75,10 90,12 105,6 120,8" fill="none" stroke="#35C48D" stroke-width="2"/></svg></button>
+  <button class="bentoCard kpiCard" data-action="kpi-jump" data-tab="live"><small>3 &bull; Kesehatan Quality Gate <span>klik: Live</span></small><strong class="bentoVal">83% lolos</strong><span class="bentoSub">Rata-rata sub-skor: Bahasa 86 &bull; Logika HP 90 &bull; Retensi 89 &bull; Hook 16,4/20 &bull; 5 lolos, 1 revisi, 0 DLQ</span><svg class="spark" width="100%" height="26" viewBox="0 0 120 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,16 20,14 40,15 60,10 80,11 100,7 120,8" fill="none" stroke="#D9A441" stroke-width="2"/></svg></button>
+  <button class="bentoCard kpiCard" id="kpiCard4" data-action="kpi-jump" data-tab="system"><small>4 &bull; Serapan Anggaran &amp; Gambar <span>klik: System</span></small><span class="kpi4Top"><svg class="ringGauge" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="none" stroke="#232F3D" stroke-width="5"/><circle id="kpiRingGhost" cx="22" cy="22" r="18" fill="none" stroke="#F59E0B" stroke-opacity="0.38" stroke-width="5" stroke-linecap="round" stroke-dasharray="35.7 113.1" transform="rotate(-90 22 22)"/><circle id="kpiRingVal" cx="22" cy="22" r="18" fill="none" stroke="#35C48D" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 113.1" transform="rotate(-90 22 22)"/><text id="kpiRingPct" x="22" y="26" text-anchor="middle" fill="#E9EEF3" font-size="10" font-weight="700">0%</text></svg><span class="kpi4Main"><strong class="bentoVal" id="kpiBudgetVal">Rp 0 / Rp 150.000</strong><span class="bentoSub" id="kpiBudgetSub">Tagihan aktual Rp 0 (estimasi bayangan Tier 1: Rp 47.350 &bull; 31,6%)</span></span></span><span class="segHead"><span>Serapan Plafon Bulanan</span><span id="kpiBar1Val">Rp 0 / Rp 150.000</span></span><span class="segBar"><i class="segGhost" id="kpiBudgetGhost" style="width:31.6%"></i><i class="segFill" id="kpiBudgetBar" style="width:0%"></i><span class="alarmMark" style="left:80%"></span></span><span class="segNote">Penanda garis alarm 80% = Rp 120.000</span><span class="segHead"><span>Kuota Gambar Cerita</span><span id="kpiImgVal">18 / 30</span></span><span class="segBar"><i class="segFill img" style="width:60%"></i></span><span class="segNote">Sumber gambar: <span id="kpiImgSource">manual-hf</span></span></button>
+</div>
+<span id="statCost" style="display:none">Rp 0</span>
+
+<nav class="tabs">
+  <button class="tabBtn active" data-action="tab" data-tab="live"><svg class="ic" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>Live Workflow</button>
+  <button class="tabBtn" data-action="tab" data-tab="pipeline"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Pipeline &amp; Preview</button>
+  <button class="tabBtn" data-action="tab" data-tab="growth"><svg class="ic" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>Growth Brain</button>
+  <button class="tabBtn" data-action="tab" data-tab="system"><svg class="ic" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>System Control</button>
+</nav>
+
+<main class="main">
+<!-- LIVE -->
+<section id="tab-live" class="section active">
+  <div class="secHead">
+    <div><h2>Live Workflow — Graph Produksi Resmi</h2><p>17 node &bull; 35 entri edge bertipe (50 garis pasangan sumber&rarr;tujuan tergambar) &bull; 10 anchor beku (graph/graph.yaml v1.1 — dihitung parser: 17 node, 35 edge, 0 edge yatim; agents.json: 13 agen). Kanal publikasi resmi: Instagram, Threads, TikTok. Mesin render utama: renderer/ Node.js dual-viewport native — 9:16 (1080x1920) hanya slide inti, 4:5 (1080x1350) semua slide termasuk ekstensi IG, tanpa pillarbox; TheFake hanya pratinjau manual opsional. Orchestrator adalah Router di atas — bukan mata rantai data. Klik node untuk peran graph, edge masuk/keluar, system prompt &amp; riwayatnya.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" data-action="reset"><svg class="ic sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
+      <button class="btn amber" id="liveRunBtn" data-action="request-run"><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg><span id="liveRunBtnText">Jalankan Cerita Sekarang</span></button>
+      <button class="btn primary" id="simBtn" data-action="simulate"><svg class="ic sm" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg><span id="simBtnText">Simulate KAS-001 Run</span></button>
+    </div>
+  </div>
+  <div class="liveStage">
+    <div class="card stageCard">
+      <div class="graphToolbar" role="group" aria-label="Filter lapisan graph">
+        <button class="gfBtn active" data-action="graph-filter" data-filter="all">Semua 50 Garis</button>
+        <button class="gfBtn" data-action="graph-filter" data-filter="core">Alur Produksi Inti</button>
+        <button class="gfBtn" data-action="graph-filter" data-filter="revision">Loop Revisi &amp; Gate</button>
+        <button class="gfBtn" data-action="graph-filter" data-filter="oversight">Pengawasan R&amp;D &amp; Ops</button>
+        <button class="gfBtn" data-action="edge-label-toggle" data-state="on" aria-pressed="true">Label Garis: ON</button>
+        <span style="font-size:11.5px;color:var(--muted)">Arahkan kursor / fokus ke node untuk Spotlight jalur masuk &amp; keluarnya.</span>
+      </div>
+      <div class="graphWrap" id="graph">
+        <div class="graphScaler" id="graphScaler">
+        <div class="graphArtboard" id="graphArtboard">
+        <div class="laneBand" style="top:0;height:214px"></div>
+        <div class="laneBand alt" style="top:214px;height:230px"></div>
+        <div class="laneBand" style="top:444px;height:230px"></div>
+        <div class="laneBand alt" style="top:674px;height:306px"></div>
+        <svg class="graphSvg" viewBox="0 0 1780 980" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <marker id="arrD" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#67798C"/></marker>
+            <marker id="arrG" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#35C48D"/></marker>
+            <marker id="arrF" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#D9A441"/></marker>
+            <marker id="arrB" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#6FA8DC"/></marker>
+          </defs>
+          <path class="graphEdge busEdge" data-edge-from="orchestrator" data-edge-to="research" data-edge-type="DATA" d="M866 166 V203 H138 V250" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="research" data-edge-to="architect" data-edge-type="DATA" d="M252 312 H388" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="architect" data-edge-to="research" data-edge-type="FEEDBACK" d="M388 330 H252" fill="none" stroke="#D9A441" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrF)"/>
+          <path class="graphEdge" data-edge-from="architect" data-edge-to="writer" data-edge-type="DATA" d="M616 312 H752" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="architect" data-edge-to="gate" data-edge-type="DATA" d="M502 380 V425 H866 V480" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="gate" data-edge-to="architect" data-edge-type="DATA" d="M880 480 V437 H516 V380" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="writer" data-edge-to="lint" data-edge-type="DATA" d="M852 380 V413 H488 V480" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="lint" data-edge-to="gate" data-edge-type="GATE" d="M616 542 H752" fill="none" stroke="#35C48D" stroke-width="2.5" marker-end="url(#arrG)"/>
+          <path class="graphEdge" data-edge-from="writer" data-edge-to="visual" data-edge-type="FAN_OUT" d="M980 312 H1116" fill="none" stroke="#6FA8DC" stroke-width="2" marker-end="url(#arrB)"/>
+          <path class="graphEdge" data-edge-from="gate" data-edge-to="writer" data-edge-type="FEEDBACK" d="M838 480 V400 H880 V380" fill="none" stroke="#D9A441" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrF)"/>
+          <path class="graphEdge" data-edge-from="gate" data-edge-to="renderer" data-edge-type="GATE" d="M980 525 H1396 V295 H1480" fill="none" stroke="#35C48D" stroke-width="2.5" marker-end="url(#arrG)"/>
+          <path class="graphEdge" data-edge-from="writer" data-edge-to="renderer" data-edge-type="FAN_IN" d="M894 380 V425 H1594 V380" fill="none" stroke="#6FA8DC" stroke-width="2.5" marker-end="url(#arrB)"/>
+          <path class="graphEdge" data-edge-from="gate" data-edge-to="renderer" data-edge-type="FAN_IN" d="M866 610 V640 H1412 V350 H1480" fill="none" stroke="#6FA8DC" stroke-width="2.5" marker-end="url(#arrB)"/>
+          <path class="graphEdge" data-edge-from="visual" data-edge-to="renderer" data-edge-type="FAN_IN" d="M1344 312 H1480" fill="none" stroke="#6FA8DC" stroke-width="2.5" marker-end="url(#arrB)"/>
+          <path class="graphEdge" data-edge-from="renderer" data-edge-to="toolrenderer" data-edge-type="FAN_OUT" d="M1594 380 V437 H1230 V480" fill="none" stroke="#6FA8DC" stroke-width="2" marker-end="url(#arrB)"/>
+          <path class="graphEdge" data-edge-from="toolrenderer" data-edge-to="visualqc" data-edge-type="DATA" d="M1344 542 H1480" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="visualqc" data-edge-to="visualauth" data-edge-type="GATE" d="M1594 610 V710" fill="none" stroke="#35C48D" stroke-width="2.5" marker-end="url(#arrG)"/>
+          <path class="graphEdge" data-edge-from="toolrenderer" data-edge-to="visualauth" data-edge-type="DATA" d="M1230 610 V655 H1610 V710" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="visualauth" data-edge-to="renderer" data-edge-type="FEEDBACK" d="M1480 745 H1412 V335 H1480" fill="none" stroke="#D9A441" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrF)"/>
+          <path class="graphEdge" data-edge-from="visualauth" data-edge-to="social" data-edge-type="GATE" d="M1594 840 V885 H138 V840" fill="none" stroke="#35C48D" stroke-width="2.5" marker-end="url(#arrG)"/>
+          <path class="graphEdge" data-edge-from="visualauth" data-edge-to="social" data-edge-type="FAN_IN" d="M1625 840 V915 H170 V840" fill="none" stroke="#6FA8DC" stroke-width="2.5" marker-end="url(#arrB)"/>
+          <path class="graphEdge" data-edge-from="gate" data-edge-to="social" data-edge-type="FAN_IN" d="M830 610 V670 H138 V710" fill="none" stroke="#6FA8DC" stroke-width="2.5" marker-end="url(#arrB)"/>
+          <path class="graphEdge" data-edge-from="human" data-edge-to="social" data-edge-type="FAN_IN" d="M752 745 H252" fill="none" stroke="#6FA8DC" stroke-width="2.5" marker-end="url(#arrB)"/>
+          <path class="graphEdge" data-edge-from="social" data-edge-to="human" data-edge-type="GATE" d="M252 770 H752" fill="none" stroke="#35C48D" stroke-width="2.5" marker-end="url(#arrG)"/>
+          <path class="graphEdge" data-edge-from="human" data-edge-to="social" data-edge-type="DATA" d="M752 795 H252" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="social" data-edge-to="growth" data-edge-type="DATA" d="M120 710 V610" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="growth" data-edge-to="research" data-edge-type="FEEDBACK" d="M170 480 V380" fill="none" stroke="#D9A441" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrF)"/>
+          <path class="graphEdge" data-edge-from="growth" data-edge-to="orchestrator" data-edge-type="DATA" d="M252 555 H320 V102 H752" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge busEdge" data-edge-from="orchestrator" data-edge-to="social" data-edge-type="DATA" d="M752 125 H320 V800 H252" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="human" data-edge-to="orchestrator" data-edge-type="DATA" d="M752 730 H684 V118 H752" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge busEdge" data-edge-from="rnd" data-edge-to="orchestrator" data-edge-type="DATA" d="M252 96 H752" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="research" data-edge-type="FAN_OUT" d="M138 166 V250" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="architect" data-edge-type="FAN_OUT" d="M252 128 H336 V285 H388" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="writer" data-edge-type="FAN_OUT" d="M170 166 V203 H852 V250" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="gate" data-edge-type="FAN_OUT" d="M185 166 V218 H684 V560 H752" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="visual" data-edge-type="FAN_OUT" d="M200 166 V233 H1230 V250" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="renderer" data-edge-type="FAN_OUT" d="M215 166 V190 H1594 V250" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="visualauth" data-edge-type="FAN_OUT" d="M252 70 H352 V900 H1625 V840" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="social" data-edge-type="FAN_OUT" d="M252 55 H304 V785 H252" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="growth" data-edge-type="FAN_OUT" d="M252 85 H288 V525 H252" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="frontendqa" data-edge-type="FAN_OUT" d="M138 36 V18 H1594 V36" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="ops" data-edge-type="FAN_OUT" d="M185 36 V28 H1230 V36" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge learnEdge busEdge" data-edge-from="rnd" data-edge-to="orchestrator" data-edge-type="FAN_OUT" d="M252 82 H752" fill="none" stroke="#3D4F63" stroke-width="1.2" stroke-dasharray="3 5" marker-end="url(#arrB)"/>
+          <path class="graphEdge busEdge" data-edge-from="orchestrator" data-edge-to="frontendqa" data-edge-type="DATA" d="M894 36 V12 H1610 V36" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="frontendqa" data-edge-to="rnd" data-edge-type="DATA" d="M1594 166 V232 H120 V166" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="frontendqa" data-edge-to="orchestrator" data-edge-type="DATA" d="M1480 112 H980" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="growth" data-edge-to="ops" data-edge-type="DATA" d="M138 610 V655 H1048 V125 H1116" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="social" data-edge-to="ops" data-edge-type="DATA" d="M185 840 V925 H1048 V140 H1116" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge busEdge" data-edge-from="orchestrator" data-edge-to="ops" data-edge-type="DATA" d="M980 96 H1116" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+          <path class="graphEdge" data-edge-from="ops" data-edge-to="orchestrator" data-edge-type="DATA" d="M1116 82 H980" fill="none" stroke="#67798C" stroke-width="2" marker-end="url(#arrD)"/>
+        </svg>
+        <div class="retryBadge" id="retryBadge" data-action="inspect-edge" data-from="gate" data-to="writer" role="button" title="Klik: lihat kontrak aliran data edge ini" style="left:500px;top:458px"><svg class="ic sm" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>REVISI QC &times; <span id="retryCount">0</span> / 2</div>
+        <span data-action="inspect-edge" data-from="architect" data-to="gate" role="button" title="Klik: lihat kontrak aliran data edge ini" class="edgeBadge gate" style="left:620px;top:425px">CEK STRUKTUR AWAL</span>
+        <span data-action="inspect-edge" data-from="lint" data-to="gate" role="button" title="Klik: lihat kontrak aliran data edge ini" class="edgeBadge" style="left:684px;top:542px">LINT LULUS</span>
+        <span data-action="inspect-edge" data-from="gate" data-to="writer" role="button" title="Klik: lihat kontrak aliran data edge ini" class="edgeBadge fb" style="left:852px;top:442px">FEEDBACK &bull; revisi maks 2</span>
+        <span data-action="inspect-edge" data-from="gate" data-to="renderer" role="button" title="Klik: lihat kontrak aliran data edge ini" class="edgeBadge gate" style="left:1100px;top:640px">GATE &ge; 85 + lantai 70</span>
+        <span data-action="inspect-edge" data-from="visualauth" data-to="renderer" role="button" title="Klik: lihat kontrak aliran data edge ini" class="edgeBadge fb" style="left:1412px;top:550px">render ulang maks 2</span>
+        <span data-action="inspect-edge" data-from="visualqc" data-to="visualauth" role="button" title="Klik: lihat kontrak aliran data edge ini" class="edgeBadge gate" style="left:1594px;top:655px">PASS biner</span>
+        <span data-action="inspect-edge" data-from="visualauth" data-to="social" role="button" title="Klik: lihat kontrak aliran data edge ini" class="edgeBadge gate" style="left:900px;top:885px">VISUAL_PASS &ge; 90</span>
+        <span data-action="inspect-edge" data-from="growth" data-to="research" role="button" title="Klik: lihat kontrak aliran data edge ini" class="edgeBadge fb" style="left:320px;top:425px">FEEDBACK antar-run</span>
+        <button type="button" class="agentNode" data-action="agent" data-agent="rnd" style="left:24px;top:36px"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/></svg><b>System R&amp;D</b><span class="nodeStatus">idle &bull; outer loop — mengawasi graph</span><span class="roleTag">SUPERVISOR &bull; OUTER LOOP</span><span class="modelTag">Gemini 4 Hydrogen + riset web</span></button>
+        <button type="button" class="agentNode routerNode" data-action="agent" data-agent="orchestrator" style="left:752px;top:36px"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="m4.9 4.9 2.1 2.1"/><path d="m17 17 2.1 2.1"/><path d="m19.1 4.9-2.1 2.1"/><path d="m7 17-2.1 2.1"/></svg><b>Orchestrator</b><span class="nodeStatus">idle &bull; routing &amp; circuit breaker</span><span class="roleTag">ROUTER + SUPERVISOR</span><span class="modelTag">Tanpa LLM — kode</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="ops" style="left:1116px;top:36px"><svg class="ic" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><b>Ops Guardian</b><span class="nodeStatus">idle &bull; read-only + pelapor</span><span class="roleTag">SUPERVISOR &bull; PENDUKUNG</span><span class="modelTag">Kode murni + Flash-Lite (ringkasan)</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="frontendqa" style="left:1480px;top:36px"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="m8.5 11 2 2 3.5-4"/></svg><b>Frontend QA</b><span class="nodeStatus">idle &bull; verifier Space ini</span><span class="roleTag">VERIFIER &bull; PENDUKUNG</span><span class="modelTag">Gemini 4 Hydrogen (QA)</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="research" style="left:24px;top:250px"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><b>Research Brief</b><span class="nodeStatus">idle &bull; dua tahap: kumpul &rarr; nilai &bull; 1.2s</span><span class="roleTag">EXECUTOR &bull; RISET DUA TAHAP</span><span class="modelTag">Flash-Lite (kumpul) &rarr; Hydrogen (nilai)</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="architect" style="left:388px;top:250px"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><b>Story Architect</b><span class="nodeStatus">idle &bull; merancang alur &bull; pemilik buku fakta seri</span><span class="roleTag">PERANCANG ALUR &bull; DIPUTUSKAN</span><span class="modelTag">Gemini 4 Neon — Tier 1 (sementara Hydrogen)</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="writer" style="left:752px;top:250px"><svg class="ic" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg><b>Chat_Writer</b><span class="nodeStatus">idle &bull; menulis dari outline Arsitek &bull; 3.4s</span><span class="roleTag">EXECUTOR</span><span class="modelTag">Gemini Flash — dialog dari outline</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="visual" style="left:1116px;top:250px"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><b>Visual Evidence</b><span class="nodeStatus">idle &bull; sejajar QC (fan-out)</span><span class="roleTag">EXECUTOR</span><span class="modelTag">Model gambar (Nano Banana)</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="renderer" style="left:1480px;top:250px"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 8h4"/><path d="M3 16h4"/><path d="M17 8h4"/><path d="M17 16h4"/></svg><b>Renderer &amp; Archivist</b><span class="nodeStatus">idle &bull; titik FAN-IN &bull; 8.1s</span><span class="roleTag">EXECUTOR &bull; FAN-IN</span><span class="modelTag">renderer/ Node.js — dual-viewport native, tanpa LLM</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="growth" style="left:24px;top:480px"><svg class="ic" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/></svg><b>Growth Analyst</b><span class="nodeStatus">idle &bull; 1.6s</span><span class="roleTag">EXECUTOR + SYNTHESIZER</span><span class="modelTag">Gemini 4 Hydrogen</span></button>
+        <button type="button" class="agentNode anchorNode" data-action="agent" data-agent="lint" style="left:388px;top:480px"><svg class="ic" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z"/></svg><b>script_lint.py</b><span class="nodeStatus">idle &bull; deterministik, tanpa LLM</span><span class="roleTag">ANCHOR A2</span><span class="modelTag">Tanpa LLM — kode</span></button>
+        <button type="button" class="agentNode verifier" data-action="agent" data-agent="gate" style="left:752px;top:480px"><svg class="ic" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><b>Quality_Gate</b><span class="nodeStatus">idle &bull; 0.7s</span><span class="roleTag">VERIFIER &bull; A4</span><span class="modelTag">Gemini 4 Hydrogen</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="toolrenderer" style="left:1116px;top:480px"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><b>tool-renderer</b><span class="nodeStatus">idle &bull; render per slide, dua viewport native</span><span class="roleTag">ALAT &bull; EXECUTOR</span><span class="modelTag">Tanpa LLM — Node.js + Playwright</span></button>
+        <button type="button" class="agentNode anchorNode" data-action="agent" data-agent="visualqc" style="left:1480px;top:480px"><svg class="ic" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z"/></svg><b>visual_qc.py</b><span class="nodeStatus">idle &bull; cek keras terprogram</span><span class="roleTag">ANCHOR A3</span><span class="modelTag">Tanpa LLM — kode</span></button>
+        <button type="button" class="agentNode" data-action="agent" data-agent="social" style="left:24px;top:710px"><svg class="ic" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg><b>Social Media Officer</b><span class="nodeStatus">idle &bull; paket tayang idempoten &bull; Instagram &bull; Threads &bull; TikTok</span><span class="roleTag">EXECUTOR + SYNTHESIZER</span><span class="modelTag">Gemini Flash-Lite</span></button>
+        <button type="button" class="agentNode humanNode" data-action="agent" data-agent="human" style="left:752px;top:710px"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><b>Human Gate</b><span class="nodeStatus">idle &bull; persetujuan mode kalibrasi</span><span class="roleTag">HUMAN GATE</span><span class="modelTag">Manusia — tanpa model</span></button>
+        <button type="button" class="agentNode verifier" data-action="agent" data-agent="visualauth" style="left:1480px;top:710px"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/></svg><b>Visual Authenticity QC</b><span class="nodeStatus">idle &bull; ambang 90</span><span class="roleTag">VERIFIER &bull; A5</span><span class="modelTag">LLM vision</span></button>
+        </div>
+        </div>
+      </div>
+      <div class="legendRow">
+        <span class="lgd"><span class="ln"></span><b>DATA</b> serah terima artefak</span>
+        <span class="lgd"><span class="ln gate"></span><b>GATE</b> syarat tertulis pada garis (mis. &ge; 85)</span>
+        <span class="lgd"><span class="ln"></span><b>FAN-OUT</b> satu &rarr; banyak (Writer bercabang 3; Renderer per slide)</span>
+        <span class="lgd"><span class="ln gate"></span><b>FAN-IN</b> banyak &rarr; satu (Renderer menunggu QC + foto bukti)</span>
+        <span class="lgd"><span class="ln dash"></span><b>FEEDBACK</b> putus-putus melengkung, berbatas putaran</span>
+        <span class="lgd"><i style="background:var(--accent)"></i>Selesai</span>
+        <span class="lgd"><i style="background:var(--amber)"></i>Sedang berjalan + timer</span>
+        <span id="simStatus">Status: siap — belum ada run aktif</span>
+      </div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.55;margin:10px 0 0">Bahasa awam untuk legenda ini: <b style="color:var(--text)">DATA</b> = serah terima hasil kerja, <b style="color:var(--text)">GATE</b> = hanya boleh lanjut bila syaratnya lolos, <b style="color:var(--text)">FAN-OUT</b> = satu pekerjaan bercabang dikerjakan bersamaan, <b style="color:var(--text)">FAN-IN</b> = beberapa hasil ditunggu lengkap baru digabung, <b style="color:var(--text)">FEEDBACK</b> = catatan perbaikan yang dikembalikan. Penjelasan semua istilah ada di Glosarium di bawah panel Anchor Beku.</p>
+      <div class="humanBar" id="humanBar">
+        <b>Human Gate — simulasi berhenti di sini.</b> Mode Kalibrasi aktif: tidak ada publikasi tanpa persetujuan manusia. KAS-001 Part 1 (10 slide inti) sudah lolos Quality Gate (91), sub-gerbang Hook &amp; Cliffhanger (17/20), dan Visual QC — paket tayang menunggu keputusanmu.
+        <div class="hbBtns">
+          <button class="btn primary" data-action="human-approve"><svg class="ic sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Setujui — Lanjut ke Social Media Officer</button>
+          <button class="btn danger" data-action="human-reject"><svg class="ic sm" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Tolak — Hentikan Run</button>
+        </div>
+      </div>
+      <div class="simControls">
+        <div class="segCtrl" role="group" aria-label="Kecepatan simulasi">
+          <button data-action="sim-speed" data-speed="1" class="active">1&times;</button>
+          <button data-action="sim-speed" data-speed="2">2&times;</button>
+          <button data-action="sim-speed" data-speed="manual">Langkah Manual</button>
+        </div>
+        <button class="btn" id="simStepBtn" data-action="sim-step" style="display:none">Langkah Berikutnya</button>
+        <span style="font-size:12px;color:var(--muted)">Tahap aktif: <b style="color:var(--text)" id="simStage">belum ada run</b></span>
+        <div class="tokenMeter" id="tokenMeter">Live Token &amp; Rupiah Meter: <span class="meterVal" id="meterCost">Rp 0</span> &bull; masuk <b id="meterIn">0</b> &bull; keluar <b id="meterOut">0</b> &bull; gambar <b id="meterImg">0</b><div style="color:var(--muted)" id="meterLast">Belum ada panggilan agen pada run ini. Rincian input_tokens / output_tokens / biaya Rp mikro tampil di sini per panggilan.</div></div>
+      </div>
+      <div class="epBox"><b>Episode aktif: KAS-001 — &ldquo;Satpam Lantai 3&rdquo; Part 1</b><div>Niche <b class="inline">mistis_pov</b> &bull; <b class="inline">10 slide inti</b> (56 pesan) &bull; Kontak &ldquo;Dito Divisi Ops&rdquo; &bull; Dark mode Android &bull; Bahasa Indonesia natural, typo ringan terkontrol. <b class="inline">Aturan slide baru:</b> inti TikTok 8–12 (default 9–10, plafon 13); Instagram 10–14 (default 11–12) lewat slide ekstensi IG pada script induk yang sama; jumlah part = jumlah reveal; titik potong berbasis beat — setelah fakta baru terbaca, sebelum konsekuensinya. Part 1 dipotong di slide 10 (reveal: gaya mengetik berubah formal + pantulan sepatu basah). <b class="inline">Tanpa edge (disengaja):</b> Visual Evidence &times; Quality Gate tidak saling menunggu — keduanya hanya membaca script yang sama; render slide ke-i &times; slide ke-j independen; cerita A &times; cerita B terisolasi per story_uuid. <b class="inline">Shared Memory:</b> growth_memory v14 (portofolio 70/20/10) — ditulis Growth Analyst sebagai penulis tunggal, dibaca Research Brief di run berikutnya.</div></div>
+    </div>
+    <div class="card feedDock" id="feedDock">
+      <div class="feedDockHead">
+        <h3><svg class="ic" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Live Execution Feed</h3>
+        <button class="gfBtn" data-action="feed-toggle" aria-expanded="true">Lipat Feed</button>
+      </div>
+      <div class="feedDockBody" id="feedDockBody">
+      <p class="desc">Stream <code>agent_run_logs</code> (mock real-time). Klik baris untuk expand payload JSON.</p>
+      <div class="feed" id="feed"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="subTabs" role="group" aria-label="Panel pendukung Live Workflow">
+    <button class="subTabBtn active" data-action="subtab" data-panel="anchor">Anchor Beku A1&ndash;A10</button>
+    <button class="subTabBtn" data-action="subtab" data-panel="gloss">Glosarium</button>
+    <button class="subTabBtn" data-action="subtab" data-panel="qa">Workbench QA &amp; Uji UX</button>
+  </div>
+  <!-- ANCHOR BEKU — tidak boleh diubah agen mana pun -->
+  <div class="card subPanel active" data-subpanel="anchor" style="margin-top:16px">
+    <div class="secHead">
+      <div><h2 style="font-size:18px">Anchor Beku — 10 Hal yang Tidak Boleh Diubah Agen Mana Pun</h2><p>Anchor hidup di satu tempat otoritatif (graph/graph.yaml). Melonggarkan, mengubah, atau menafsir ulang anchor selama run berlangsung dilarang — termasuk oleh Orchestrator dan R&amp;D. Satu-satunya jalan mengubahnya: keputusan kamu lewat Human Gate (DECISION_NEEDED).</p></div>
+      <span class="pill live on"><span class="dotp"></span>TERKUNCI &bull; A1–A10</span>
+    </div>
+    <div class="anchorGrid" id="anchorList"></div>
+  </div>
+
+  <!-- GLOSARIUM BAHASA AWAM -->
+  <div class="card subPanel" data-subpanel="gloss" style="margin-top:16px" id="glossaryCard">
+    <div class="secHead">
+      <div><h2 style="font-size:18px">Glosarium — Penjelasan Bahasa Awam</h2><p>Setiap istilah teknis di halaman ini dijelaskan dengan satu kalimat sederhana. Nama istilahnya tidak diubah karena itu nama resmi di sistem — penjelasan ini pendampingnya, supaya tidak perlu menebak.</p></div>
+      <span class="pill live on"><span class="dotp"></span><span id="glossCount">0 ISTILAH</span></span>
+    </div>
+    <div style="margin-bottom:12px"><input class="glossFilter" id="glossFilter" type="search" placeholder="Ketik untuk menyaring istilah glosarium&hellip;" aria-label="Saring glosarium"></div>
+    <div class="glossGrid" id="glossList"></div>
+  </div>
+
+  <!-- SUPPORT AGENT — di luar sistem inti -->
+  <div class="card subPanel" data-subpanel="qa" style="margin-top:16px">
+    <div class="secHead">
+      <div><h2 style="font-size:18px">Agen Pendukung — Di Luar Sistem Inti</h2><p>Agen pendukung: pemilik kualitas frontend Space ini (salah satu dari 13 agen sistem (agents.json) — graph 17 node: 13 agen + 3 alat deterministik + 1 Human Gate). Berdiri di luar rantai produksi — tidak menulis cerita, tidak mempublikasikan.</p></div>
+      <span class="pill live on"><span class="dotp"></span>FRONTEND QA AKTIF</span>
+    </div>
+    <div class="supportGrid">
+      <div>
+        <button type="button" class="qaProfile" data-action="agent" data-agent="frontendqa">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="m8.5 11 2 2 3.5-4"/></svg>
+          <b>Frontend_QA_UIUX_Agent</b>
+          <span>QA Tester &amp; Frontend UI/UX Developer — klik untuk system prompt &amp; riwayat pengujian</span>
+        </button>
+        <ul class="mandate">
+          <li><b>Menguji semua fungsi frontend</b> Space ini per elemen — PASS/FAIL dengan bukti, regresi wajib tiap ada perubahan.</li>
+          <li><b>Mode Pengguna (UX):</b> berperan sebagai pengguna sungguhan — jalankan skenario pemakaian nyata dengan mengklik semua tombol &amp; kontrol, nilai fungsi dari hasil yang terlihat, kejelasan isi, dan ambiguitas (istilah tanpa penjelasan, label campur bahasa, angka yang bertentangan), lalu laporkan feedback dari sudut pandang pengguna lewat panel Uji UX di bawah.</li>
+          <li><b>Bahasa awam &amp; tampilan HP:</b> pastikan setiap istilah teknis punya penjelasan di Glosarium, dan jalankan lintasan khusus lebar HP 390px (4 tab, simulasi, Inspector, drawer) — cek tanpa scroll samping, target sentuh cukup besar, dan angka kunci terbaca tanpa zoom.</li>
+          <li><b>Mengoptimalkan UI/UX</b> mengikuti standar: calm, simple, terstruktur, engaging, nol emoji.</li>
+          <li><b>Wewenang eksekusi langsung:</b> masukan agen lain yang mempermudah / lebih fungsional langsung diperbaiki &amp; diuji — tanpa menunggu rantai persetujuan.</li>
+          <li><b>Batas tegas:</b> tidak mengubah skema, SQL, logika agen produksi, atau aturan bisnis — itu naik sebagai usulan &ldquo;Perlu Keputusan&rdquo;.</li>
+        </ul>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+          <h3 style="font-size:15px;margin:0"><svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Uji Fungsi Frontend</h3>
+          <button class="btn" data-action="qa-run"><svg class="ic sm" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>Jalankan Ulang Uji</button>
+        </div>
+        <p id="qaSummary" style="font-size:12px;color:var(--muted);margin:8px 0 4px;line-height:1.55">Memeriksa DOM halaman ini secara langsung…</p>
+        <div id="qaList"></div>
+      </div>
+      <div>
+        <h3 style="font-size:15px;margin:0 0 6px"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Masukan Agen Lain — Antrean Perbaikan</h3>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.55">Usulan yang mempermudah atau lebih fungsional diterapkan langsung oleh agen ini, lalu diuji ulang.</p>
+        <div id="suggList"></div>
+      </div>
+    </div>
+    <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:16px">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+        <h3 style="font-size:15px;margin:0"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>Uji UX — Skenario Pengguna</h3>
+        <button class="btn primary" id="uxRunBtn" data-action="qa-ux-run"><svg class="ic sm" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg><span id="uxRunText">Jalankan Uji UX</span></button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 12px;line-height:1.55">Agen QA berperan sebagai pengguna: mengklik kontrol asli satu per satu (tab, node graph, simulasi sampai Human Gate, Story Inspector, Growth Brain, System Control, antrean perbaikan), memeriksa hasil yang terlihat, lalu menulis feedback dari sudut pandang pengguna. Lintasan terakhir adalah lintasan HP: seluruh alur diulang pada lebar simulasi 390px dan istilah asing diperiksa terhadap Glosarium — temuan jargon hanya muncul untuk istilah yang belum tercakup glosarium. Semua aksi adalah simulasi sesi ini dan kondisi awal dipulihkan di akhir lintasan.</p>
+      <p id="uxSummary" style="font-size:12.5px;color:var(--muted);margin:0 0 10px;line-height:1.55">Belum ada uji UX yang dijalankan pada sesi ini — klik &ldquo;Jalankan Uji UX&rdquo; untuk memulai lintasan pengguna.</p>
+      <div class="uxCols">
+        <div>
+          <h4 style="margin:0 0 8px;font-size:13px">Hasil Skenario</h4>
+          <div id="uxList"><p style="font-size:12.5px;color:var(--muted);margin:0;line-height:1.55">Daftar skenario terisi saat uji berjalan: buka pertama kali, berpindah tab, node graph &amp; drawer, simulasi dua cabang Human Gate, Story Inspector, Growth Brain, System Control, antrean perbaikan, tombol Escape, dan lebar HP.</p></div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 8px;font-size:13px">Feedback UX dari Pengguna</h4>
+          <div id="uxFindings"><p style="font-size:12.5px;color:var(--muted);margin:0;line-height:1.55">Temuan tampil di sini dengan format tetap: Skenario &bull; Langkah yang dilakukan &bull; Temuan (suara pengguna) &bull; Tingkat gangguan &bull; Rekomendasi. Terpisah dari daftar PASS/FAIL teknis di atas.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section id="tab-pipeline" class="section">
+  <div class="secHead"><div><h2>Pipeline &amp; Preview</h2><p>Antrean dari tabel <code>stories</code>. Klik kartu untuk membuka Story Inspector — geser slide, ganti rasio, lalu approve / reject / DLQ.</p></div></div>
+  <div class="kanbanBar">
+    <button class="gfBtn active" data-action="kanban-filter" data-genre="all">Semua</button>
+    <button class="gfBtn" data-action="kanban-filter" data-genre="mistis">Mistis POV</button>
+    <button class="gfBtn" data-action="kanban-filter" data-genre="detektif">Drama Detektif</button>
+    <input class="kanbanSearch" id="kanbanSearch" type="search" placeholder="Cari judul / kode cerita&hellip;" aria-label="Cari cerita">
+    <span class="tokenBadge" id="kanbanTokenBadge">Total token &amp; biaya: menghitung&hellip;</span>
+  </div>
+  <div class="colPicker" id="colPicker" role="group" aria-label="Pemilih kolom kanban (HP)"></div>
+  <div class="kanban" id="kanban"></div>
+</section>
+
+<!-- GROWTH -->
+<section id="tab-growth" class="section">
+  <div class="grid2">
+    <div class="card">
+      <h3><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>Growth Memory — Portofolio Konten</h3>
+      <p class="desc">Aturan closed-loop: mayoritas eksploitasi pola yang terbukti, sebagian eksplorasi, sedikit eksperimen liar.</p>
+      <div class="donutWrap">
+        <svg width="170" height="170" viewBox="0 0 42 42" role="img" aria-label="Portofolio 70 20 10"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#232F3D" stroke-width="6"/><circle class="donutSeg" data-action="donut-seg" data-seg="proven" cx="21" cy="21" r="15.9" fill="none" stroke="#35C48D" stroke-width="6" stroke-dasharray="70 30" stroke-dashoffset="25"/><circle class="donutSeg" data-action="donut-seg" data-seg="adjacent" cx="21" cy="21" r="15.9" fill="none" stroke="#D9A441" stroke-width="6" stroke-dasharray="20 80" stroke-dashoffset="-45"/><circle class="donutSeg" data-action="donut-seg" data-seg="wild" cx="21" cy="21" r="15.9" fill="none" stroke="#6FA8DC" stroke-width="6" stroke-dasharray="10 90" stroke-dashoffset="-65"/><text x="21" y="20" text-anchor="middle" fill="#E9EEF3" font-size="6" font-weight="700">70/20/10</text><text x="21" y="26" text-anchor="middle" fill="#94A5B6" font-size="3.2">growth_memory v14</text></svg>
+        <div class="legend">
+          <div class="lgdRow" data-action="donut-seg" data-seg="proven"><span class="dot" style="background:var(--accent)"></span><b>70% Proven</b> — mistis_pov, hook chat tengah malam</div>
+          <div class="lgdRow" data-action="donut-seg" data-seg="adjacent"><span class="dot" style="background:var(--amber)"></span><b>20% Adjacent</b> — horor kantor, POV ojol malam</div>
+          <div class="lgdRow" data-action="donut-seg" data-seg="wild"><span class="dot" style="background:var(--blue)"></span><b>10% Wild</b> — format &amp; niche eksperimen</div>
+          <div style="color:var(--muted);font-size:12px;margin-top:8px">Terakhir diperbarui Growth Analyst: hari ini 06:12 &bull; 14 episode dianalisis</div><div id="donutInfo" style="font-size:12.5px;margin-top:8px;line-height:1.55">Klik segmen donat atau legenda untuk menyorot kategori hipotesis terkait.</div>
+        </div>
+      </div>
+      <h3 style="margin-top:22px"><svg class="ic" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>Tren 14 Hari — publish_logs (H+1 vs H+3)</h3>
+      <div class="growthControls">
+        <div class="segCtrl" role="group" aria-label="Pemilih metrik tren">
+          <button data-action="trend-metric" data-metric="views" class="active">Views</button>
+          <button data-action="trend-metric" data-metric="save">Save Rate %</button>
+          <button data-action="trend-metric" data-metric="eff">Efisiensi Rp / 1.000 Views</button>
+        </div>
+        <div class="segCtrl" role="group" aria-label="Filter kanal tren">
+          <button data-action="trend-channel" data-channel="all" class="active">Semua</button>
+          <button data-action="trend-channel" data-channel="instagram">Instagram</button>
+          <button data-action="trend-channel" data-channel="threads">Threads</button>
+          <button data-action="trend-channel" data-channel="tiktok">TikTok</button>
+        </div>
+      </div>
+      <div class="trendWrap"><svg id="trendChart" viewBox="0 0 520 190" style="width:100%;background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:8px" role="img" aria-label="Grafik tren 14 hari interaktif"></svg><div class="trendTip" id="trendTip"></div></div>
+      <svg viewBox="0 0 520 190" style="width:100%;background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:8px;display:none" role="img" aria-label="Grafik tren views 14 hari (arsip statis)"><polyline points="10,140 45,128 80,132 115,110 150,118 185,92 220,98 255,78 290,84 325,62 360,70 395,48 430,55 465,36" fill="none" stroke="#35C48D" stroke-width="3"/><polyline points="10,155 45,148 80,150 115,138 150,142 185,125 220,128 255,112 290,116 325,98 360,104 395,86 430,90 465,72" fill="none" stroke="#D9A441" stroke-width="3" stroke-dasharray="6 4"/><text x="12" y="18" fill="#7CE8B6" font-size="11">— H+3 (matang)</text><text x="130" y="18" fill="#D9A441" font-size="11">- - H+1 (awal)</text><text x="12" y="182" fill="#94A5B6" font-size="10">1 Des — 14 Des (simulasi) &bull; Views naik, Save Rate mengikuti pola H+3</text></svg>
+      <table><tr><th>Metrik</th><th>Rata-rata H+1</th><th>Rata-rata H+3</th><th>&Delta;</th></tr>
+      <tr><td>Views</td><td>18.420</td><td>31.860</td><td class="up">+73%</td></tr>
+      <tr><td>Save Rate</td><td>4,1%</td><td>6,8%</td><td class="up">+2,7 pt</td></tr>
+      <tr><td>Comment Velocity (1 jam)</td><td>23</td><td>41</td><td class="up">+78%</td></tr>
+      <tr><td>New Followers / episode</td><td>86</td><td>142</td><td class="up">+65%</td></tr></table>
+      <p style="font-size:13px;margin-top:14px;display:flex;align-items:center;gap:8px"><svg class="ic sm" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Arsip laporan mingguan: <a href="#" data-action="drive">Google Drive / Content Creator / Weekly Reports</a></p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <h3><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg>Winning Hypotheses</h3>
+        <p class="desc">Pola yang terbukti — dipakai Story_Architect sebagai prior. Bisa diedit / dihapus manual.</p>
+        <div class="hypGrid" style="grid-template-columns:1fr" id="winList"></div>
+        <button class="btn" style="margin-top:12px" data-action="add-hyp" data-kind="win"><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Tambah Hipotesis</button>
+      </div>
+      <div class="card">
+        <h3><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>Kill List</h3>
+        <p class="desc">Pola yang dilarang diulang. Quality_Gate menolak naskah yang melanggar daftar ini.</p>
+        <div class="hypGrid" style="grid-template-columns:1fr" id="killList"></div>
+        <button class="btn" style="margin-top:12px" data-action="add-hyp" data-kind="kill"><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Tambah ke Kill List</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SYSTEM -->
+<section id="tab-system" class="section">
+  <div class="grid2">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <h3><svg class="ic" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Master Switch — Autopilot</h3>
+        <p class="desc">Circuit breaker utama. Mode Kalibrasi = setiap episode berhenti di Pending Approval. Autopilot Penuh = publish otomatis bila QC &ge; ambang.</p>
+        <div class="switchRow"><div><b id="autoLabel">Mode Kalibrasi</b><div style="color:var(--muted);font-size:13px;margin-top:2px" id="autoDesc">autopilot_enabled = false &bull; Manusia approve satu per satu</div></div><button class="toggle" id="autoToggle" data-action="autopilot" aria-label="Toggle autopilot"></button></div>
+      </div>
+      <div class="card">
+        <h3><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h4"/><path d="M12 12h8"/><circle cx="10" cy="12" r="2"/><path d="M4 18h12"/><path d="M20 18h0"/><circle cx="18" cy="18" r="2"/></svg>Parameter Kontrol — system_config</h3>
+        <div class="formGrid">
+          <label class="field">max_posts_per_day<input type="number" id="cfgPosts" value="3"></label>
+          <label class="field">max_image_gen_per_story<input type="number" id="cfgImg" value="2"></label>
+          <label class="field">active_niche<select id="cfgNiche"><option selected>mistis_pov</option><option>horor_kantor</option><option>pov_ojol_malam</option><option>chat_terlarang</option></select></label>
+          <label class="field">min_part_gap_hours<input type="number" id="cfgGap" value="4"></label>
+          <label class="field">usd_to_idr_rate (kurs Rp per USD)<input type="number" id="cfgFxRate" value="16200" min="10000" max="30000" step="50"></label>
+          <label class="field">monthly_budget_cap_idr (plafon Rp / bulan)<input type="number" id="cfgBudgetCap" value="150000" min="10000" step="5000"></label>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px"><button class="btn primary" data-action="save-config">Simpan Konfigurasi</button><span id="cfgMsg" style="font-size:13px;color:var(--accent)"></span></div>
+        <p style="font-size:12.5px;color:var(--muted);line-height:1.65;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px"><b style="color:var(--text)">Aturan jumlah slide (riset terbaru, menggantikan kuota tetap):</b> slide inti TikTok 8–12 (default 9–10, plafon 13); Instagram 10–14 (default 11–12) lewat slide ekstensi IG pada script induk yang sama. Jumlah part = jumlah reveal. Titik potong berbasis beat: setelah fakta baru terbaca, sebelum konsekuensinya — bukan karena kuota habis. Sub-gerbang Hook &amp; Cliffhanger Quality Gate: skor maks 20, lolos ≥ 15.</p>
+      </div>
+      <div class="card" id="manualTriggerCard">
+        <h3><svg class="ic" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>Manual Trigger &amp; Antrean Produksi</h3>
+        <p class="desc">Minta 1x produksi cerita baru lewat antrean <code>run_requests</code> (<code>rpc_request_run</code>). Di Mode LIVE wajib masuk sebagai Admin dan otomatis menolak klik ganda bila masih ada antrean berjalan; selama Mode Kalibrasi aktif, cerita tetap berhenti di Human Gate sebelum terbit.</p>
+        <div class="formGrid" style="margin-bottom:12px">
+          <label class="field">Niche Cerita<select id="runReqNiche"><option value="auto" selected>auto (ikut portofolio 70/20/10)</option><option value="mistis_pov">mistis_pov</option><option value="drama_detektif">drama_detektif</option></select></label>
+          <label class="field">Catatan Opsional<input type="text" id="runReqNote" maxlength="140" placeholder="Misal: uji topik kantor malam"></label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn amber" id="sysRunBtn" data-action="trigger-run"><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg><span id="sysRunBtnText">Jalankan Cerita Sekarang</span></button>
+          <button class="btn primary" data-action="trigger-sim">Simulate KAS-001 Run</button>
+        </div>
+        <div id="runQueueList" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:12.5px;line-height:1.6"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3><svg class="ic" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Health &amp; Budget Monitor</h3>
+      <p class="desc">Status koneksi layanan (mock). Tidak ada kredensial yang ditampilkan di frontend.</p>
+      <div id="healthList"></div>
+      <h4 style="margin:20px 0 6px;font-size:14px">Kuota Gambar Hari Ini — Nano Banana Pro</h4>
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)"><span>18 dari 30 gambar</span><span>60%</span></div>
+      <div class="progress" style="margin-top:6px"><i style="width:60%"></i></div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:12px">Circuit breaker anggaran: run berhenti otomatis bila estimasi biaya harian melewati cap atau satu story melewati 2&times; revisi QC &rarr; masuk DLQ.</p>
+    </div>
+  </div>
+
+
+  <!-- KALKULATOR & SIMULATOR ANGGARAN TOKEN RUPIAH -->
+  <div class="card" style="margin-top:16px" id="budgetCalc">
+    <div class="secHead">
+      <div><h2 style="font-size:18px">Kalkulator &amp; Simulator Anggaran Token Rupiah</h2><p>Geser kontrolnya — semua angka dihitung ulang langsung oleh modul token-idr.js memakai rumus baku agents.json. Profil mengikuti sakelar Profil Aktif di Top Command Bar (saat ini: <b style="color:var(--text)" id="calcProfileLabel">SIMULASI</b>).</p></div>
+      <span class="pill live on"><span class="dotp"></span>SIMULASI ANGGARAN &bull; TANPA PANGGILAN API</span>
+    </div>
+    <div class="calcGrid">
+      <div>
+        <label class="field">Cerita per hari: <b id="calcStoriesVal">2</b> (maks 2 — anchor A6)<input type="range" id="calcStories" min="1" max="2" step="1" value="2"></label>
+        <label class="field" style="margin-top:12px">Rata-rata revisi penulis: <b id="calcRevVal">1</b> putaran<input type="range" id="calcRevisions" min="0" max="2" step="1" value="1"></label>
+        <label class="field" style="margin-top:12px">Gambar AI per cerita: <b id="calcImgVal">1</b> (maks 2 — anchor A6)<input type="range" id="calcImages" min="0" max="2" step="1" value="1"></label>
+        <label class="field" style="margin-top:12px">Kurs Rp / USD: <b id="calcFxVal">16.200</b><input type="range" id="calcFx" min="10000" max="30000" step="100" value="16200"></label>
+      </div>
+      <div class="calcOut" id="calcOut">Menghitung&hellip;</div>
+    </div>
+    <div style="overflow-x:auto;margin-top:14px"><table><thead><tr><th>Agen / panggilan</th><th>Kelas model</th><th>Token masuk</th><th>Token keluar</th><th>Gambar</th><th>Biaya per cerita</th></tr></thead><tbody id="calcTable"></tbody></table></div>
+  </div>
+
+  <!-- PETA KESIAPAN SERAH TERIMA KREDENSIAL FASE 3 (read-only, nol input rahasia) -->
+  <div class="card" style="margin-top:16px" id="credentialReadiness">
+    <div class="secHead">
+      <div><h2 style="font-size:18px">Peta Kesiapan Serah Terima Kredensial — Fase 3</h2><p>Panel informatif read-only: urutan gelombang penyerahan akses saat Fase 3 dimulai. Tidak ada kolom isian rahasia di sini — kredensial hanya pernah diserahkan lewat kartu aman, tidak pernah lewat halaman ini.</p></div>
+      <span class="pill live on"><span class="dotp"></span>READ-ONLY &bull; NOL INPUT RAHASIA</span>
+    </div>
+    <div class="readyGrid">
+      <div class="readyCard"><b>Gelombang 3A — Fondasi Data</b><ul><li>Akses Supabase proyek (skema 7 tabel + 4 RPC anchor A7)</li><li>Satu API key Gemini lewat kartu aman</li><li>Verifikasi: stub RPC diganti sesi terautentikasi, SIMULATION_GUARD diuji ulang</li></ul></div>
+      <div class="readyCard"><b>Gelombang 3B — Kanal Publikasi</b><ul><li>Instagram (akun Creator, jalur Instagram Login)</li><li>Threads (akun yang sama)</li><li>TikTok (aplikasi developer + domain legal terverifikasi)</li><li>Uji terbit idempoten per kanal (anchor A7)</li></ul></div>
+      <div class="readyCard"><b>Gelombang 3C — Penagihan &amp; Pemantauan</b><ul><li>Aktivasi Tier 1 prabayar Rp 81.000 (keputusanmu, kartu debit non-prabayar)</li><li>Telegram notifikasi approval Human Gate</li><li>Google Drive arsip laporan mingguan</li><li>Gerak terakhir: Kalibrasi 7 Hari profil PRODUKSI sebelum autopilot dipertimbangkan</li></ul></div>
+    </div>
+  </div>
+
+  <!-- SKEMA MODEL AI PER AGEN — RUTE API GEMINI -->
+  <div class="card" style="margin-top:16px" id="modelSchema">
+    <div class="secHead">
+      <div><h2 style="font-size:18px">Skema Model AI per Agen — Rute API Gemini</h2><p>Satu API key Gemini melayani semua agen — sistem (router di Orchestrator) yang memilih model di setiap panggilan. Kamu tidak menyetel apa pun: cukup kirim API key satu kali lewat kartu aman saat Fase 3 dimulai, sesudah itu rute, fallback, dan rem biaya diatur sistem.</p></div>
+      <span class="pill live on"><span class="dotp"></span>1 API KEY &bull; RUTE PER AGEN</span>
+    </div>
+    <div class="flowWrap" role="img" aria-label="Alur rute model: satu API key masuk ke router model, lalu dibagikan ke kelas model per agen">
+      <div class="flowBox"><b>1 API Key Gemini</b><span>Dikirim kamu satu kali lewat kartu aman (Fase 3) — tidak pernah tampil di frontend.</span></div>
+      <div class="flowArrow" aria-hidden="true">&rarr;</div>
+      <div class="flowBox"><b>Router Model (Orchestrator)</b><span>Memilih model per panggilan, memantau kuota harian per model, mengalihkan ke model cadangan sekelasnya (fallback) bila kuota habis, dan menegakkan circuit breaker biaya.</span></div>
+      <div class="flowArrow" aria-hidden="true">&rarr;</div>
+      <div class="flowBox"><b>Kelas Model per Agen</b><span>Neon &bull; Hydrogen &bull; Flash &bull; Flash-Lite &bull; Model Gambar &bull; Tanpa LLM (kode) — rinciannya pada tabel di bawah.</span></div>
+    </div>
+    <div class="flowWrap">
+      <div class="flowBox"><b>Gemini 4 Neon</b><span>Story Architect (Arsitek Cerita) — agen mandiri hasil keputusan B: merancang alur &amp; reveal + pemilik buku fakta seri. Hanya aktif di Tier 1; di free tier digantikan Hydrogen.</span></div>
+      <div class="flowBox"><b>Gemini 4 Hydrogen</b><span>Penilaian topik Research Brief (tahap nilai) + Peninjauan akhir Quality Gate + Growth Brain — menilai, memeriksa &amp; menganalisis.</span></div>
+      <div class="flowBox"><b>Gemini Flash</b><span>Penulis Chat — menulis teks gelembung dialog (volume terbesar).</span></div>
+      <div class="flowBox"><b>Gemini Flash-Lite</b><span>Tahap kumpul Research Brief + Social Media Officer — pekerjaan mekanis: pengumpulan &amp; rangkuman bahan, caption. Penilaian topik Research Brief tidak di sini — naik ke Hydrogen (tahap nilai).</span></div>
+      <div class="flowBox"><b>Model Gambar</b><span>Visual Evidence — foto bukti &amp; foto profil tokoh (Nano Banana / Imagen).</span></div>
+      <div class="flowBox"><b>Tanpa LLM (kode)</b><span>script_lint, visual_qc, renderer/ Node.js, Visual QC terprogram, Orchestrator — deterministik, tanpa panggilan model.</span></div>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <tr><th>Agen</th><th>Model</th><th>Kuota Free Tier</th><th>Tugas Modelnya</th></tr>
+      <tr><td><b>Research Brief — riset dua tahap</b></td><td>Dua tahap: Gemini Flash-Lite (kumpul) &rarr; Gemini 4 Hydrogen (nilai)</td><td>Flash-Lite 500/hari &bull; Hydrogen 20/hari (1 panggilan kecil per run)</td><td><b>Tahap 1 — Kumpul (Flash-Lite):</b> mengumpulkan &amp; meringkas bahan tren, growth_memory, dan topik 30 hari menjadi daftar kandidat mentah — pekerjaan volume mekanis. <b>Tahap 2 — Nilai (Hydrogen):</b> satu panggilan kecil untuk menilai kandidat, menyusun daftar pendek topik terkuat, dan membuang yang lemah/berisiko — hanya daftar pendek inilah yang menjadi brief untuk Story Architect. Alasan dua tahap: kesalahan kumpul murah dan bisa diperbaiki, tapi penilaian pintu masuk menentukan kualitas seluruh pipeline — jadi penilaian memakai kelas menilai (Hydrogen), bukan kelas mekanis.</td></tr>
+      <tr><td><b>Story Architect (Arsitek Cerita) — agen mandiri</b></td><td>Gemini 4 Neon — Tier 1 <span style="color:var(--muted)">(free tier sementara: Gemini 4 Hydrogen)</span></td><td>Neon 0 &bull; Hydrogen 20/hari</td><td>Merancang alur seri, reveal tiap part, dan titik potong — pekerjaan paling menuntut penalaran, panggilan paling sedikit. <b>+ pemilik buku fakta seri</b> (artefak dasar fungsi Continuity: tokoh, lini masa, fakta tetap vs berubah, benang terbuka). Mengirim outline ke Chat Writer dan dokumen alur ke Quality Gate untuk cek struktur awal. Status: DIPUTUSKAN (keputusan B, 2026-12-03) — masuk ronde desain pra-Fase-3.</td></tr>
+      <tr><td><b>Chat Writer (Penulis Chat)</b></td><td>Gemini Flash</td><td>20/hari per model</td><td>Menulis <b>teks</b> gelembung dialog <b>dari outline Arsitek</b> — ia mengonsumsi outline, bukan lagi merancang alur sendiri. Gambar chatnya bukan buatan Flash — teks ini dirender renderer/ Node.js dual-viewport native (lihat baris Renderer).</td></tr>
+      <tr><td><b>Ops Guardian (Penjaga Operasional) — agen pendukung aktif sejak graph v1.1</b></td><td>Kode murni + Flash-Lite (ringkasan)</td><td>Flash-Lite 500/hari (hanya ringkasan)</td><td>Cek kesehatan harian: cerita macet, run menggantung (started tanpa completed), laju bakar kuota/biaya, buku kejadian circuit breaker, dan kewaspadaan saldo prabayar (runway / hari-bertahan). Menyusun laporan kesehatan harian. <b>Read-only + pelapor:</b> ia TIDAK menjeda autopilot sendiri dan TIDAK menulis transisi status — ia memberi sinyal, Orchestrator yang bertindak.</td></tr>
+      <tr><td><b>Quality Gate — peninjauan akhir</b></td><td>Gemini 4 Hydrogen</td><td>20/hari</td><td>Menilai naskah penuh terhadap rubrik 35/25/40 + sub-gerbang hook, di atas lint terprogram. Klausul eskalasi: naik ke Neon bila kalibrasi membuktikan peninjauan ini terlalu lunak.</td></tr>
+      <tr><td><b>Visual Evidence (gambar)</b></td><td>Model gambar — Nano Banana / Imagen</td><td>0 — aktif penuh di Tier 1</td><td>Foto bukti di dalam chat &amp; foto profil tokoh. Maks 2 gambar/cerita; foto profil dibuat sekali, lalu dipakai ulang selamanya.</td></tr>
+      <tr><td><b>Renderer</b></td><td>renderer/ Node.js — tanpa LLM</td><td>—</td><td>Mesin render utama: merender script JSON menjadi slide chat WhatsApp pada dua viewport native — 9:16 (1080x1920, slide inti saja) dan 4:5 (1080x1350, semua slide termasuk ekstensi IG) — tanpa pillarbox. Ia tidak menulis dialog — dialognya ditulis Penulis Chat. TheFake hanya pratinjau manual opsional.</td></tr>
+      <tr><td><b>Social Media Officer</b></td><td>Gemini Flash-Lite</td><td>500/hari</td><td>Menyusun caption &amp; first comment dari naskah final.</td></tr>
+      <tr><td><b>Growth Brain (Growth Analyst)</b></td><td>Gemini 4 Hydrogen</td><td>20/hari</td><td>Analisis performa berkala lintas episode &amp; pembaruan growth_memory. <b>Keputusan rute baru:</b> naik dari Flash ke Hydrogen — analisisnya sintesis lintas episode yang butuh penalaran di atas Flash polos, dan panggilannya berkala bervolume rendah sehingga kuota &amp; biaya tetap aman.</td></tr>
+      <tr><td><b>script_lint &bull; visual_qc &bull; Visual QC &bull; Orchestrator</b></td><td>Tanpa LLM (kode)</td><td>—</td><td>Pemeriksaan &amp; pengaturan deterministik — tidak memakai model sama sekali.</td></tr>
+    </table>
+    </div>
+    <p style="font-size:12.5px;color:var(--muted);line-height:1.65;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px"><b style="color:var(--text)">Yang tetap menjadi keputusanmu hanya dua:</b> (1) kapan mengaktifkan Tier 1 (membuka Neon + kuota gambar — butuh kartu debitmu di akun penagihan Google), dan (2) persetujuan akhir sesudah kalibrasi sebelum autopilot menyala. Amplop biaya skema campuran ini: realistis Rp 65.000&ndash;Rp 115.000/bulan, terburuk terukur Rp 195.000/bulan — dijaga pemutus arus yang sudah terkunci (maks 2 cerita/hari, maks 2 gambar/cerita, revisi maks 2).</p>
+  </div>
+
+  <!-- AGEN & SKILL MASA DEPAN — PETA AGEN TAMBAHAN (R&D, docs/PETA_AGEN_TAMBAHAN.md) -->
+  <div class="card" style="margin-top:16px" id="agentSkillPanel">
+    <div class="secHead">
+      <div><h2 style="font-size:18px">Agen &amp; Skill Masa Depan — Peta Agen Tambahan Penjaga &amp; Peningkat Sistem</h2><p>Pemetaan lengkap Agen R&amp;D (docs/PETA_AGEN_TAMBAHAN.md, 2026-12-03): semua calon agen penjaga &amp; peningkat sistem, dengan tugas, kebutuhan model (kode murni / kelas model / hibrida), plus-minus, dan pemicu terukur. Prinsip penapisan: agen baru hanya layak bila butuh independensi penilai, ada artefak persisten yang butuh pemilik tunggal, atau irama kerjanya berbeda — selain itu fungsinya lebih sehat tinggal di agen yang sudah ada.</p></div>
+      <span class="pill live on"><span class="dotp"></span>1 DIPUTUSKAN &bull; 1 GERBANG FASE 3 &bull; LAINNYA BERSYARAT / DITOLAK</span>
+    </div>
+    <p style="font-size:13.5px;line-height:1.65;margin:0 0 6px"><b>Sistem hari ini: 13 agen</b> (agents.json — termasuk Story Architect mandiri dan Ops Guardian, keduanya resmi sejak graph v1.1) + 3 alat deterministik + 1 Human Gate = graph 17 node, 35 edge. Selain Arsitek yang sudah diputuskan, <b>tidak ada agen baru yang dibuat sekarang</b>: calon lainnya menunggu gerbang atau pemicunya, dan dua calon ditolak sebagai agen mandiri karena fungsinya lebih sehat dilebur ke agen yang ada.</p>
+    <h4 style="margin:16px 0 4px;font-size:14px">Paket Rekomendasi — Berurutan</h4>
+    <div class="candRow"><div class="cText"><b>0 &bull; Story Architect (Arsitek Cerita) — agen mandiri</b> — Merancang mini-arc tiap part (setup &rarr; eskalasi &rarr; satu reveal &rarr; cliffhanger) dan struktur antar-part; menulis dokumen alur untuk Chat Writer; pemilik buku fakta seri.<span><b>Model:</b> LLM — Gemini 4 Neon (Tier 1) / Hydrogen (free tier); validasi mekanis dokumen alur = kode. <b>Plus:</b> akuntabilitas rancangan vs penulisan terpisah, cek struktur paling murah, kesinambungan punya pemilik. <b>Minus:</b> node + edge baru, dokumen alur bisa disalahbaca penulis. <b>Pemicu:</b> tidak berlaku — sudah diputuskan.</span></div><span class="tag ok" style="flex:none">DIPUTUSKAN — SEKARANG (masuk ronde desain pra-Fase-3)</span></div>
+    <div class="candRow"><div class="cText"><b>1 &bull; Ops Guardian (Penjaga Operasional)</b> — Cek kesehatan harian: cerita macet per status, run menggantung, rekonsiliasi metrik 24/72 jam, laju bakar kuota/biaya vs amplop, buku kejadian circuit breaker &amp; DLQ, kewaspadaan saldo prabayar (runway), laporan kesehatan harian. Read-only + pelapor — tidak menjeda autopilot sendiri, tidak menulis status; Orchestrator yang bertindak.<span><b>Model:</b> Kode murni + Flash-Lite (ringkasan insiden berbahasa awam saja). <b>Plus:</b> menutup kegagalan senyap yang tidak dijaga siapa pun; datanya sudah ada di agent_run_logs. <b>Minus:</b> ambang buruk = alarm palsu yang melelahkan; sebagian cek tumpang tindih Orchestrator. <b>Pemicu:</b> go-live Fase 3 itu sendiri.</span></div><span class="tag ok" style="flex:none">AKTIF — agen pendukung sejak graph v1.1 (dulu GERBANG FASE 3, sudah diputuskan &amp; diratifikasi WP-2)</span></div>
+    <div class="candRow"><div class="cText"><b>2a &bull; Continuity — fungsi dasar (buku fakta seri + sub-cek Quality Gate)</b> — Buku fakta seri (tokoh, lini masa, fakta tetap vs berubah, benang terbuka vs tertutup) sebagai artefak Arsitek; ekstraksi fakta berkutipan pasca-APPROVED; cek konsistensi naskah baru sebagai sub-cek peninjauan Quality Gate.<span><b>Model:</b> Hibrida — Flash (ekstraksi fakta berkutipan) + Hydrogen (putusan konsistensi) + kode (cocok nama/angka persis). <b>Plus:</b> menutup risiko kontradiksi seri sejak awal dengan biaya kecil. <b>Minus:</b> buku fakta basi lebih berbahaya daripada tidak ada; menambah konteks QC.</span></div><span class="tag ok" style="flex:none">FUNGSI SEKARANG — masuk ronde desain pra-Fase-3 (di dalam Arsitek)</span></div>
+    <div class="candRow"><div class="cText"><b>2b &bull; Continuity Editor — agen mandiri</b> — Pemilik penuh buku fakta seri dan pemeriksa kesinambungan lintas part/seri sebagai node tersendiri.<span><b>Model:</b> Hibrida — Flash + Hydrogen + kode (sama seperti fungsi dasarnya). <b>Plus:</b> pemilik tunggal artefak saat seri membesar. <b>Minus:</b> menganggur di volume 2 cerita/hari bila dibuat terlalu dini. <b>Pemicu:</b> &ge;2 seri aktif, ATAU &ge;12 part terbit, ATAU &ge;1 kontradiksi lolos terbit, ATAU buku fakta &gt; &plusmn;8.000 token konteks QC.</span></div><span class="tag run" style="flex:none">SESUDAH PELUNCURAN — bersyarat pemicu &bull; PERLU KEPUTUSAN</span></div>
+    <div class="candRow"><div class="cText"><b>3 &bull; Compliance / Policy Checker (Pemeriksa Kepatuhan Platform)</b> — Saring naskah + caption vs kebijakan TikTok/IG/Threads (konten mengejutkan/grafis, bunuh diri, label AIGC untuk foto bukti AI, kemiripan karya); keluaran bertingkat BLOKIR / PERINGATAN / INFO — yang BLOKIR menahan ke Human Gate.<span><b>Model:</b> Hibrida — kode (saringan pola berversi milik R&amp;D) + Hydrogen (penilaian konteks kasus tepi). <b>Plus:</b> melindungi akun — satu tindakan penegakan jauh lebih mahal daripada ribuan pemeriksaan. <b>Minus:</b> positif palsu bisa menggosok horor fiksi yang sah; daftar pola = utang perawatan permanen. <b>Pemicu:</b> autopilot penuh, ATAU &ge;1 tindakan penegakan platform, ATAU &ge;2 cerita ditandai sensitif saat kalibrasi. Selama kalibrasi, gerbang manusia menutup risikonya.</span></div><span class="tag run" style="flex:none">SESUDAH PELUNCURAN — PERLU KEPUTUSAN</span></div>
+    <div class="candRow"><div class="cText"><b>4 &bull; Finance / Cost Controller</b> — Akuntansi biaya per cerita dari agent_run_logs.cost_estimate_usd dan bukti aktivasi Tier 1.<span><b>Model:</b> Kode murni (bukan agen). <b>Alasan ditolak sebagai agen:</b> hitungannya deterministik (SQL), penegakan kerasnya sudah berupa circuit breaker anchor A6, dan penilaian Tier 1 adalah bahan audit berkala R&amp;D. <b>Pembagian pengganti:</b> hitung + peringatan amplop &rarr; Ops Guardian; memo bukti Tier 1 &rarr; audit R&amp;D. <b>Pemicu tinjau ulang:</b> belanja &gt; Rp 405.000/bulan atau varians biaya tak terjelaskan.</span></div><span class="tag fail" style="flex:none">DITOLAK sebagai agen mandiri — fungsi dilebur ke Ops Guardian (hitung) + audit R&amp;D (nilai)</span></div>
+    <div class="candRow"><div class="cText"><b>5 &bull; Community / Engagement Agent</b> — Membaca &amp; membalas komentar di IG, Threads, TikTok.<span><b>Model (bentuk draf kelak):</b> Flash-Lite (klasifikasi) + Flash (draf) — tidak pernah mengirim sendiri. <b>Alasan ditolak sebagai agen otonom:</b> literatur &amp; aturan platform menargetkan engagement otomatis sebagai perilaku tidak autentik; balasan publik yang salah merusak kepercayaan. <b>Bentuk maksimal kelak:</b> perancang draf balasan di wilayah Growth/Social yang selalu disetujui manusia. <b>Pemicu:</b> &gt;50 komentar/minggu berkelanjutan DAN kebijakan balasan disetujui user.</span></div><span class="tag fail" style="flex:none">DITOLAK sebagai agen otonom — maksimal perancang draf + persetujuan manusia</span></div>
+    <h4 style="margin:16px 0 4px;font-size:14px">Dipertimbangkan &amp; Ditolak</h4>
+    <p style="font-size:13px;line-height:1.7;margin:0;color:var(--muted)"><b style="color:var(--text)">Agen Keamanan/Rahasia</b> — kredensial adalah urusan arsitektur (RLS, vault), bukan agen; agen pemegang rahasia memperbesar permukaan serangan. &bull; <b style="color:var(--text)">Meta-Verifier runtime</b> — duplikasi outer loop R&amp;D. &bull; <b style="color:var(--text)">Agen Eksperimen A/B mandiri</b> — sudah tugas Growth Analyst. &bull; <b style="color:var(--text)">Scout Tren terpisah</b> — sudah tugas Research Brief. &bull; <b style="color:var(--text)">Penerjemah/Lokalisasi</b> — tidak ada bukti permintaan pasar bahasa lain. &bull; <b style="color:var(--text)">Spesialis Caption/SEO</b> — sudah tugas Social Media Officer &amp; Growth. &bull; <b style="color:var(--text)">Backup/Pemulihan</b> — cron infrastruktur deterministik, bukan identitas agen. &bull; <b style="color:var(--text)">Penasihat Hukum</b> — Compliance menandai risiko; putusan hukum tetap manusia. &bull; <b style="color:var(--text)">Prompt Engineer</b> — penyetelan prompt adalah swabelajar tiap agen + tulis-balik R&amp;D.</p>
+    <h4 style="margin:16px 0 4px;font-size:14px">Skill Baru</h4>
+    <p style="font-size:13.5px;line-height:1.65;margin:0"><b>Tidak ada skill baru yang wajib dipasang sekarang.</b> Mekanisme permintaan skill ke Agen R&amp;D sudah berjalan: setiap agen boleh meminta skill untuk menambal celah yang ia temukan (dengan bukti dari operasi Fase 3/4), dan R&amp;D membandingkan kandidat head-to-head sebelum memasang lewat jalur aman. Skill dipasang hanya bila celah terbukti — bukan spekulatif di muka — dan setiap pemasangan ditinjau ulang apakah benar menaikkan kualitas.</p>
+    <h4 style="margin:16px 0 4px;font-size:14px">Sumber Riset Agen R&amp;D</h4>
+    <p style="font-size:12.5px;line-height:1.7;margin:0;color:var(--muted)">Peta ini digali dari riset sumber luar (dokumen lengkap: docs/PETA_AGEN_TAMBAHAN.md): <a href="https://hackernoon.com/guardian-agents-the-emerging-discipline-of-agents-that-watch-agents" target="_blank" rel="noopener">Guardian Agents (HackerNoon/Gartner)</a> &bull; <a href="https://devplaybook.cc/blog/how-to-build-ai-agent-self-healing-system/" target="_blank" rel="noopener">Self-Healing Agent Systems (DevPlaybook)</a> &bull; <a href="https://www.llm-digest.com/topic/cost-controls" target="_blank" rel="noopener">Cost Controls (LLM Digest)</a> &bull; <a href="https://www.nops.io/blog/ai-agent-governance/" target="_blank" rel="noopener">AI Agent Governance for Cost Control (nOps)</a> &bull; <a href="https://www.tmls.nyc/research/agentic-finops" target="_blank" rel="noopener">Agentic FinOps (TMLS)</a> &bull; <a href="https://www.auditsocials.com/blog/pre-publish-compliance-check-ai-content-workflows-mcp-model-context-protocol-2026" target="_blank" rel="noopener">Pre-Publish Compliance Check (AuditSocials)</a> &bull; <a href="https://donethat.ai/ai-adoption/marketing/launch/pre-flight-creative-and-compliance-qa" target="_blank" rel="noopener">Pre-flight Compliance QA (DoneThat)</a> &bull; <a href="https://www.tiktok.com/safety/en/policies-and-engagement/overview?_d=f6h12am0f16kka&amp;_svg=1&amp;share_app_id=1233&amp;share_iid=7708278489590728466&amp;share_link_id=9ecffbb5-73e0-4c08-80bb-86f5d6e673e&amp;share_region=BD&amp;social_share_type=4&amp;timestamp=1795321437&amp;ug_btm=b0813%2Cb0813&amp;ugbiz_name=UNKNOWN&amp;utm_campaign=client_s" target="_blank" rel="noopener">TikTok Community Guidelines</a> &bull; <a href="https://www.scribistiq.com/guides/ai-novel-continuity" target="_blank" rel="noopener">Konsistensi Tokoh Novel AI (Scribistiq)</a> &bull; <a href="https://www.gamibooks.com/blog/how-to-create-an-ai-book-series-with-consistent-characters-tone-and-story" target="_blank" rel="noopener">Series Bible (Gamibooks)</a> &bull; <a href="https://automationsocialmedia.com/" target="_blank" rel="noopener">Otomasi Media Sosial yang Aman</a> &bull; <a href="https://www.moimobi.com/en/resources/glossary/auto-comment" target="_blank" rel="noopener">Auto Comment (Moimobi)</a> &bull; <a href="https://postify.tech/blog/social-media-automation" target="_blank" rel="noopener">Social Media Automation 2026 (Postify)</a></p>
+    <p style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:12px 0 0;border-top:1px solid var(--line);padding-top:10px"><b style="color:var(--text)">Catatan temuan R&amp;D untuk ronde desain:</b> catatan lama soal Threads SUDAH DIPERBAIKI: skema kini (WP-1, anchor A7) mengizinkan publish_logs.platform = instagram/threads/tiktok dan graph v1.1 (WP-2) meratifikasi 3 kanal resmi — Instagram, Threads, TikTok.</p>
+  </div>
+</section>
+</main>
+<footer class="site">Space v16.2 Standalone (modular: assets/styles.css + assets/js/token-idr.js, assets/js/mock-data.js, assets/js/rpc-client.js, assets/js/supabase-live.js, assets/js/app.js, assets/js/qa-suite.js) — Mode ganda: MOCK (default) / LIVE Supabase. v16.2: pemicu manual &ldquo;Jalankan Cerita Sekarang&rdquo; terhubung ke antrean <code>run_requests</code> via <code>rpc_request_run</code> berpenjaga anti-klik-ganda, serta Realtime diperluas ke 5 tabel (termasuk <code>growth_memory</code> &amp; <code>run_requests</code>). Graph v1.1: 17 node / 35 edge &bull; 13 agen. Tidak ada kunci peran server / token rahasia di frontend.</footer>
+</div>
+
+<!-- DRAWER -->
+<aside class="drawer" id="drawer" aria-label="Detail agen">
+  <button class="btn" data-action="close-drawer"><svg class="ic sm" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Tutup</button>
+  <h2 id="dTitle" style="margin:16px 0 4px;font-size:19px"></h2>
+  <p id="dStatus" style="color:var(--muted);font-size:13px;margin:0"></p>
+  <p id="dMeta" style="color:var(--faint);font-size:12px;margin:5px 0 0;font-family:"IBM Plex Mono",monospace"></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="dCenterBtn" data-action="center-node" data-node=""><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>Pusatkan &amp; Sorot di Graph</button></div>
+  <div id="dUsage" style="margin-top:14px"></div>
+  <div id="dGraph" style="margin-top:14px"></div>
+  <div id="dEdgeInfo"></div>
+  <div id="dModel"></div>
+  <h4 style="margin:18px 0 8px">System Prompt Aktif</h4>
+  <pre id="dPrompt"></pre>
+  <h4 style="margin:18px 0 8px">5 Riwayat Eksekusi Terakhir</h4>
+  <div id="dHistory"></div>
+</aside>
+
+<!-- INSPECTOR MODAL -->
+<div class="overlay" id="inspector"><div class="modal">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+    <div><h2 style="margin:0;font-size:19px" id="insTitle"></h2><p id="insMeta" style="color:var(--muted);font-size:13px;margin:5px 0 0"></p></div>
+    <button class="btn" data-action="close-inspector"><svg class="ic sm" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Tutup</button>
+  </div>
+  <div class="modalGrid" style="margin-top:18px">
+    <div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-bottom:8px;flex-wrap:wrap">
+        <button class="btn ratioBtn active" id="part1Btn" data-action="part" data-part="1">KAS-001 Part 1</button>
+        <button class="btn ratioBtn" id="part2Btn" data-action="part" data-part="2">KAS-001 Part 2</button>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">
+        <button class="btn ratioBtn active" id="ratio45" data-action="ratio" data-ratio="45">IG 4:5</button>
+        <button class="btn ratioBtn" id="ratio916" data-action="ratio" data-ratio="916">TikTok 9:16</button>
+      </div>
+      <div id="igExtNote" style="display:none;text-align:center;margin-bottom:8px"><span class="igExtTag">SLIDE EKSTENSI IG</span><div style="font-size:11.5px;color:var(--muted)">Slide sisipan khusus 4:5 — tidak ada di versi TikTok 9:16.</div></div>
+      <div class="phone ratio45" id="phone">
+        <div class="waHead">
+          <div class="avatar">D</div>
+          <div style="flex:1;min-width:0"><b style="font-size:14px">Dito Divisi Ops</b><div style="font-size:11px;color:#8696A0" id="waStatus">online</div></div>
+          <span class="hic"><svg class="ic" viewBox="0 0 24 24"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg></span>
+          <span class="hic"><svg class="ic" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>
+          <span class="hic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
+        </div>
+        <div class="chatArea" id="chatArea"></div>
+      </div>
+      <div class="phoneNav">
+        <button class="btn" data-action="prev-slide"><svg class="ic sm" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>Prev</button>
+        <div style="text-align:center"><b id="slideLabel" style="font-size:13.5px">Slide 1 / 10</b><div class="dots" id="dots"></div></div>
+        <button class="btn" data-action="next-slide">Next<svg class="ic sm" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <div style="background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:13px;line-height:1.65">
+        <b>Caption:</b><br><span id="captionText"></span>
+        <hr style="border:none;border-top:1px solid var(--line);margin:10px 0">
+        <b>First Comment:</b><br><span id="firstComment" style="color:var(--muted)"></span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-action="copy-caption">Salin Caption</button><button class="btn" data-action="copy-comment">Salin Komentar Pertama</button></div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin:0 0 12px;display:flex;align-items:center;gap:9px;font-size:16px"><svg class="ic" viewBox="0 0 24 24" style="color:var(--accent)"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Skor Quality_Gate_Agent</h3>
+      <div id="qcScores"></div>
+      <div id="qcWeights"></div>
+      <h4 style="margin:16px 0 8px">Panel Bedah Beat</h4>
+      <div class="beatList" id="beatList"></div>
+      <h4 style="margin:16px 0 8px">Rincian Biaya Token Cerita Ini</h4>
+      <div id="storyCost" style="background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12.5px;line-height:1.65"></div>
+      <h4 style="margin:16px 0 8px">Revision Notes</h4>
+      <p id="revNotes" style="background:var(--amber-soft);border:1px solid rgba(217,164,65,.4);padding:12px;border-radius:10px;font-size:13px;line-height:1.65;margin:0"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-action="toggle-json"><svg class="ic sm" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Intip Script JSON</button></div>
+      <pre id="jsonView" style="display:none;white-space:pre-wrap;font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.55;background:#06090D;padding:12px;border-radius:10px;max-height:240px;overflow:auto;border:1px solid var(--line)"></pre>
+      <h4 style="margin:18px 0 8px">Aksi 1-Klik</h4>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn primary" data-action="story-approve"><svg class="ic sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Approve &amp; Ready to Publish</button>
+        <button class="btn amber" data-action="story-reject"><svg class="ic sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Reject &amp; Re-run Writer</button>
+        <button class="btn danger" data-action="story-dlq"><svg class="ic sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>Move to DLQ</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6">Approve memindahkan kartu ke Scheduled/Published. Reject mengembalikan ke Writing &amp; QC dan menambah retry. DLQ memindahkan ke Failed DLQ. Semua aksi simulasi — hanya mengubah tampilan di sesi ini.</p>
+    </div>
+  </div>
+</div></div>
+
+<!-- CONFIRM MODAL -->
+<div class="overlay" id="confirmModal"><div class="modal" style="max-width:480px">
+  <h2 style="margin-top:0;font-size:18px">Aktifkan Autopilot Penuh?</h2>
+  <p style="color:var(--muted);line-height:1.65;font-size:14px">Episode dengan skor QC di atas ambang akan <b style="color:var(--text)">dipublish otomatis tanpa approval manual</b>. Circuit breaker tetap aktif: maks 2&times; revisi, cap biaya harian, dan anomaly pause.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-action="close-confirm">Batal</button><button class="btn primary" id="confirmAutoBtn" data-action="confirm-autopilot">Ya, Aktifkan Autopilot</button></div>
+</div></div>
+
+<!-- LOGIN ADMIN — MODE LIVE (Supabase Auth; kata sandi tidak pernah disimpan) -->
+<div class="overlay" id="authModal"><div class="modal" style="max-width:440px">
+  <h2 style="margin-top:0;font-size:18px">Masuk Admin — Mode LIVE</h2>
+  <p style="color:var(--muted);line-height:1.65;font-size:14px">Masuk dengan akun Admin Supabase untuk mengubah data sungguhan (setuju/tolak cerita, simpan pengaturan, ubah hipotesis). Tanpa masuk, Mode LIVE hanya bisa membaca. Kata sandi tidak pernah disimpan di halaman ini.</p>
+  <label class="field">Email<input type="email" id="authEmail" autocomplete="username" placeholder="nama@email.com"></label>
+  <label class="field" style="margin-top:10px">Kata sandi<input type="password" id="authPass" autocomplete="current-password" placeholder="Kata sandi Admin"></label>
+  <p id="authMsg" style="font-size:13px;color:var(--red);min-height:18px"></p>
+  <p id="authDiag" style="font-size:12px;color:var(--muted);min-height:16px;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+    <button class="btn" data-action="auth-close">Batal</button>
+    <button class="btn primary" id="authSubmit" data-action="auth-submit">Masuk</button>
+  </div>
+</div></div>
+
+<!-- PENGATURAN KONEKSI — MODE LIVE (override localStorage; keputusan user 2026-12-05 21:41) -->
+<div class="overlay" id="connModal"><div class="modal" style="max-width:440px">
+  <h2 style="margin-top:0;font-size:18px">Pengaturan Koneksi — Mode LIVE</h2>
+  <p style="color:var(--muted);line-height:1.65;font-size:14px">Dua kolom ini opsional. Bila kosong, halaman memakai alamat &amp; kunci publik bawaan yang sudah ditanam di halaman. Isi salah satu atau keduanya bila nilai bawaan belum terpasang atau perlu diganti — tersimpan di browser ini saja dan bisa dihapus kapan saja. Kunci publik memang dirancang untuk dipasang di aplikasi; jangan isi kolom ini dengan kunci peran server atau kunci layanan lain.</p>
+  <p id="connStatus" style="font-size:13px;color:var(--muted);line-height:1.55"></p>
+  <label class="field">Alamat database (URL)<input type="url" id="connUrl" autocomplete="off" placeholder="https://….supabase.co"></label>
+  <label class="field" style="margin-top:10px">Kunci publik (anon key)<input type="text" id="connAnonKey" autocomplete="off" placeholder="Kunci publik Supabase (publishable)"></label>
+  <p id="connMsg" style="font-size:13px;color:var(--red);min-height:18px"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+    <button class="btn" data-action="conn-clear">Hapus Simpanan</button>
+    <button class="btn" data-action="conn-close">Batal</button>
+    <button class="btn primary" id="connSaveBtn" data-action="conn-save">Simpan</button>
+  </div>
+</div></div>
+
+<div class="overlay" id="palette"><div class="modal paletteBox">
+  <div class="paletteBrand"><span class="brandMark paletteMark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" ><defs><linearGradient id="nnBgP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#060A12"/><stop offset="1" stop-color="#101C2E"/></linearGradient><linearGradient id="nnAcP" gradientUnits="userSpaceOnUse" x1="60" y1="256" x2="452" y2="256"><stop offset="0" stop-color="#35C48D"/><stop offset="0.52" stop-color="#38BDF8"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><rect x="14" y="14" width="484" height="484" rx="118" fill="url(#nnBgP)" stroke="#263449" stroke-width="2"/><circle cx="256" cy="256" r="182" fill="none" stroke="#1E2C3F" stroke-width="2" stroke-dasharray="3 12" opacity="0.7"/><line x1="336" y1="141" x2="232" y2="118" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="232" y1="118" x2="135" y2="186" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="135" y1="186" x2="116" y2="256" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="116" y1="256" x2="166" y2="363" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="166" y1="363" x2="268" y2="395" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="268" y1="395" x2="363" y2="346" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="363" y1="346" x2="368" y2="322" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="368" y1="322" x2="368" y2="256" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="368" y1="256" x2="256" y2="256" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="256" y1="256" x2="268" y2="395" stroke="url(#nnAcP)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><circle cx="336" cy="141" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="232" cy="118" r="17" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="135" cy="186" r="17" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="116" cy="256" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="166" cy="363" r="17" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="268" cy="395" r="17" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="363" cy="346" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="368" cy="256" r="15" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="368" cy="322" r="13" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="256" cy="256" r="20" fill="url(#nnAcP)" stroke="#0B1420" stroke-width="4"/></svg></span><span class="paletteBrandText"><b>Gayuh's Automated Multi-Agent Content Creator</b><span>Mission Control &bull; Closed-Loop Multi-Agent Studio</span></span></div>
+  <h2 style="margin-top:0;font-size:17px">Pencarian Cepat</h2>
+  <input class="paletteInput" id="paletteInput" type="search" placeholder="Ketik: nama agen, KAS-001, A4, glosarium&hellip;" aria-label="Pencarian cepat">
+  <div class="paletteList" id="paletteList"></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" data-action="palette-close">Tutup (Esc)</button></div>
+</div></div>
+
+<!-- WP-V15-3: HUD FULLSCREEN (hanya tampil saat mode layar penuh aktif) -->
+<div class="fsHud fsHudTop" id="fsTopHud">
+  <div class="fsHudBrand"><span class="brandMark fsHudMark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" ><defs><linearGradient id="nnBgH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#060A12"/><stop offset="1" stop-color="#101C2E"/></linearGradient><linearGradient id="nnAcH" gradientUnits="userSpaceOnUse" x1="60" y1="256" x2="452" y2="256"><stop offset="0" stop-color="#35C48D"/><stop offset="0.52" stop-color="#38BDF8"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><rect x="14" y="14" width="484" height="484" rx="118" fill="url(#nnBgH)" stroke="#263449" stroke-width="2"/><circle cx="256" cy="256" r="182" fill="none" stroke="#1E2C3F" stroke-width="2" stroke-dasharray="3 12" opacity="0.7"/><line x1="336" y1="141" x2="232" y2="118" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="232" y1="118" x2="135" y2="186" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="135" y1="186" x2="116" y2="256" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="116" y1="256" x2="166" y2="363" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="166" y1="363" x2="268" y2="395" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="268" y1="395" x2="363" y2="346" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="363" y1="346" x2="368" y2="322" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="368" y1="322" x2="368" y2="256" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="368" y1="256" x2="256" y2="256" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><line x1="256" y1="256" x2="268" y2="395" stroke="url(#nnAcH)" stroke-width="7" stroke-linecap="round" opacity="0.85"/><circle cx="336" cy="141" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="232" cy="118" r="17" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="135" cy="186" r="17" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="116" cy="256" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="166" cy="363" r="17" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="268" cy="395" r="17" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="363" cy="346" r="17" fill="#0B1420" stroke="#35C48D" stroke-width="6"/><circle cx="368" cy="256" r="15" fill="#0B1420" stroke="#38BDF8" stroke-width="6"/><circle cx="368" cy="322" r="13" fill="#0B1420" stroke="#F59E0B" stroke-width="6"/><circle cx="256" cy="256" r="20" fill="url(#nnAcH)" stroke="#0B1420" stroke-width="4"/></svg></span><span class="fsHudTitle"><b>Gayuh's Automated Multi-Agent Content Creator</b><span>Live Workspace &bull; Layar Penuh</span></span></div>
+  <div class="fsHudChips">
+    <span class="fsChip">Token Hari Ini <b id="hudTokens">0</b></span>
+    <span class="fsChip">Biaya Hari Ini <b id="hudCost">Rp 0</b></span>
+    <span class="fsChip">Serapan Anggaran <b id="hudBudget">Rp 0 / Rp 150.000</b></span>
+    <span class="fsChip">Profil <b id="hudProfile">SIMULASI</b></span>
+  </div>
+  <div class="fsHudBtns">
+    <button class="btn fsDockBtn" data-action="fs-dock" data-dock="agent" aria-pressed="false">Detail Agen</button>
+    <button class="btn fsDockBtn" data-action="fs-dock" data-dock="feed" aria-pressed="false">Live Feed</button>
+    <button class="btn fsDockBtn" data-action="fs-dock" data-dock="gloss" aria-pressed="false">Glosarium</button>
+    <button class="btn fsDockBtn" data-action="fs-dock" data-dock="anchor" aria-pressed="false">Anchor A1&ndash;A10</button>
+    <button class="btn danger" data-action="fs-exit">Keluar Full Screen (Esc)</button>
+  </div>
+</div>
+<div class="fsHud fsHudBottom" id="fsBottomHud">
+  <div class="fsHudGroup">
+    <button class="btn primary" data-action="simulate"><svg class="ic sm" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>Simulate KAS-001 Run</button>
+    <button class="btn" data-action="reset">Reset</button>
+    <div class="segCtrl" role="group" aria-label="Kecepatan simulasi (HUD)">
+      <button data-action="fs-speed" data-speed="1" class="active">1&times;</button>
+      <button data-action="fs-speed" data-speed="2">2&times;</button>
+      <button data-action="fs-speed" data-speed="manual">Step</button>
+    </div>
+    <button class="btn" data-action="sim-step">Langkah Berikutnya</button>
+  </div>
+  <div class="fsHudGroup fsHuman" id="fsHumanBar">
+    <span class="fsHumanLabel">Human Gate</span>
+    <button class="btn primary" data-action="human-approve">Setujui</button>
+    <button class="btn danger" data-action="human-reject">Tolak</button>
+  </div>
+  <div class="fsHudGroup fsZoomGroup">
+    <span class="fsHumanLabel">Zoom</span>
+    <button class="btn" data-action="fs-zoom" data-zoom="out" aria-label="Perkecil zoom">-</button>
+    <span class="fsZoomLabel" id="fsZoomLabel">100%</span>
+    <button class="btn" data-action="fs-zoom" data-zoom="in" aria-label="Perbesar zoom">+</button>
+    <button class="btn" data-action="fs-zoom" data-zoom="fit">Fit</button>
+  </div>
+</div>
+<!-- WP-V15-3: Panel kontrak edge (klik garis / badge di kanvas) -->
+<div class="edgePanel" id="edgePanel" role="dialog" aria-label="Kontrak aliran data edge">
+  <div class="edgePanelHead"><b>Kontrak Edge</b><button class="btn" data-action="edge-close">Tutup</button></div>
+  <div class="edgePanelBody" id="edgePanelBody"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<!-- TITIK TANAM KONFIGURASI PUBLIK BAWAN (keputusan user 2026-12-05 21:41): alamat +
+     kunci publik (anon key) ditanam di sini sebagai default klien v16 — nilai anonKey
+     di bawah adalah kunci publik klien yang diotorisasi user, BUKAN kunci peran
+     server / token layanan lain. Override lewat modal Pengaturan Koneksi di halaman
+     (tersimpan di localStorage browser) bila URL/kunci publik kelak perlu diganti. -->
+<script>window.__MC_SUPABASE_CONFIG__={url:'https://kjnjwgteeubcljjcjbiw.supabase.co',anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtqbmp3Z3RlZXViY2xqamNqYml3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODUzNDMsImV4cCI6MjExMTg2MTM0M30.hniP19RZkEGW8RG56UVIw-ej4YF0J9Y1Qwd5NCNN3WQ'};</script>
+<script src="assets/js/token-idr.js"></script>
+<script src="assets/js/mock-data.js"></script>
+<script src="assets/js/rpc-client.js"></script>
+<script src="assets/js/supabase-live.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/qa-suite.js"></script>
+</body>
+</html>

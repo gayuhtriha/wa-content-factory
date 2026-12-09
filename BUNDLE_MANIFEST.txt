@@ -1,0 +1,24 @@
+BUNDLE MANIFEST — WA Content Factory / Mission Control v16.2 (STANDALONE BEBAS MUSE)
+Diperbarui: 2026-12-09 WIB
+Akar bundle: wa-content-factory-source/
+
+PEROMBAKAN UTAMA V16.2:
+1. Pemutusan 100% Konektor Internal Muse:
+   - Direktori warisan connectors/ dipensiunkan.
+   - Seluruh skrip tools/ (env_loader.py, get_admin_jwt.py, test_supabase_security.py,
+     test3a_setup.py, telegram_hg_poller.py) murni Python stdlib HTTPS berbasis .env
+     + perbaikan answerCallbackQuery Telegram instan (< 200 ms sebelum mint JWT/RPC).
+2. Mesin Eksekutor DAG Python 17-Node (repo/engine/):
+   - config.py, supabase_db.py, gemini_client.py, renderer_bridge.py, telegram_gate.py,
+     social_publisher.py, dag_runner.py + renderer/src/cli_render.js.
+   - Dilengkapi Cloudflare Edge Worker (repo/cloudflare-worker/) & GitHub Actions Workflow
+     (.github/workflows/wa-factory-pipeline.yml, TZ=Asia/Jakarta).
+3. Antrean Manual "Jalankan Cerita Sekarang" (run_requests + rpc_request_run):
+   - Skema penuh repo/supabase/schema.sql (8 tabel, 5 RPC SECURITY DEFINER, 5 tabel Realtime)
+     + migrasi inkremental repo/supabase/migrations/20261209_v16_2_run_requests.sql.
+   - Mission Control v16.2 (64/64 QA_CHECKS PASS, 32/32 runUx TUNTAS).
+
+SHA256 BERKAS KUNCI:
+- space/index.html                         8bde5f0e163c3fefa168fc30b180754af3114ac6ec2a719f00b13871d8c1729e
+- repo/supabase/schema.sql                 ceb5fe8afa0387899bee93892d2375ea75599e86efb0d64d5042a533cb461be9
+- repo/engine/dag_runner.py                777505add27ee0f6a1cf0b751ab6b21a97126c63e5b9d0d9b7f6b58e0c97d25d

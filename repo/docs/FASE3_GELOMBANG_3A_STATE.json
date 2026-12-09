@@ -1,0 +1,220 @@
+{
+  "catatan_isolasi": "Tidak ada skill lain diubah; tidak ada router/tanda terima tambahan; set regresi emas tidak disentuh; autopilot_enabled tetap FALSE.",
+  "mandat": "User TRI, 2026-12-05 14:38 WIB — DECISION_NEEDED + repair_authorized=true. Batas keras: DILARANG meminta GEMINI_API_KEY (3B) dan kredensial Instagram/Threads/TikTok (3C); system_config.autopilot_enabled WAJIB FALSE; kredensial HANYA lewat secure vault card / secret input platform per layanan; pagar anti-regresi v15 (identitas Gayuh's Automated Multi-Agent Content Creator, assets/icon.webp 512x512, kanvas Live Workflow 1780x980 0px overlap, Full Screen 4-dock + #drawer, 51 cek QA_CHECKS, 26 runUx).",
+  "program": "FASE 3 — GELOMBANG 3A (Baseline v15): Sinkronisasi State, Serah Terima Infrastruktur & Aktivasi Dual-Mode Live (v16)",
+  "tindak_lanjut_v16_1": {
+    "status": "DONE_DITERBITKAN_TERVERIFIKASI_LIVE",
+    "keputusan_user": "2026-12-05 22:31 WIB, DECISION_NEEDED + repair_authorized=true; patch sumber selesai 2026-12-05 22:39 WIB",
+    "rantai_delegasi": "user TRI → Muse (koordinator utama) → koordinator pelaksana → Frontend QA (pemilik + pelaksana teknis v16.1)",
+    "akar_masalah": "BUKAN Supabase dan BUKAN kode halaman. Bukti: POST /auth/v1/token dari VM dijawab 401 + Access-Control-Allow-Origin: *; preflight OPTIONS Origin:null lolos 200; URL/header bersih (Q59); bundel live byte-identik dengan sumber; NOL CSP/connect-src di sumber. Request login terbentuk bersih (POST bersih, header hanya content-type + apikey publik) tetapi fetch-nya sendiri diblokir di lapisan iframe/jaringan. Di sandbox audit, host Supabase DAN Google Fonts sama-sama policy_denied (egress lockdown); di browser user Fonts termuat tetapi fetch Supabase gagal — konsisten dengan blokir connect-src/CORS-origin pada iframe CVM_BUNDLE, TETAPI header respons halaman tidak dapat dibaca dari sandbox sehingga CSP platform TIDAK terbukti definitif — dilaporkan sebagai temuan konsisten-bukti, bukan kepastian. Cacat kedua (sudah diperbaiki): semua catch fetch v16 membuang err.name/err.message asli.",
+    "perbaikan_diterapkan": [
+      "supabase-live.js: pembentuk URL slAuthUrl/slRestUrl/slJoinUrl (rapikan garis miring, tanpa spasi) dipakai semua panggilan Auth/REST/RPC/logout/refresh — URL lama berbentuk concat c.url + path diganti seluruhnya (grep: 0 concat tersisa)",
+      "supabase-live.js: slNetErr menyimpan nama + pesan teknis asli + endpoint di objek galat (.name/.techDetail/.endpoint) tanpa mengubah pesan utama ramah pengguna; dipakai slSignIn, slRestGet, slCallRpc (termasuk galat HTTP 400/401 dan non-2xx)",
+      "supabase-live.js: dukungan mode proxy same-origin (slIsProxyMode/slSetProxyMode/slApiBase) — basis '/api/supabase' bila proxy NYALA, host direct bila MATI; DEFAULT MATI (cek Q60). Rute server '/api/supabase/*' BELUM ADA (Space masih static) — ia hanya boleh dinyalakan bersama runtime ber-server + rute penerus (lihat instruksi_koordinator). Realtime WebSocket tetap direct; polling darurat 30 dtk tetap menjadi cadangan",
+      "app.js: formatAuthDiag(e) + elemen #authDiag di modal login — catch submitAuth kini menampilkan pesan utama (pesanAwam, tidak berubah) + baris teknis 'Teknis: <nama> — <pesan> • <endpoint>' + menyimpan window.__MC_LAST_AUTH_ERROR__; kata sandi dikosongkan seperti sebelumnya; tidak ada kata sandi/token/kunci di baris diagnostik",
+      "index.html: +1 baris <p id='authDiag'> di bawah #authMsg (satu-satunya perubahan berkas ini; baris tanam kunci tidak disentuh)",
+      "qa-suite.js: 3 cek baru — Q58 diagnostik login, Q59 URL bersih, Q60 proxy default MATI; total QA_CHECKS 57 -> 60. runUx +1 skenario S31 (login gagal kredensial uji menampilkan rincian teknis); total runUx 30 -> 31. Pagar v15 utuh; autopilot tetap FALSE; 0 rahasia server di bundel; set regresi emas tidak disentuh; salinan js/* (pra-aktivasi, basi) TIDAK disentuh — sumber live adalah assets/js/*",
+      "space.json: TIDAK DIUBAH — tidak ditemukan satu pun field terverifikasi untuk izin domain/CSP/proxy di repo ini (semua space.json workspace hanya memakai runtime static/typescript); mengubah runtime tanpa bukti mekanisme adalah risiko merusak Space live, jadi TIDAK dilakukan"
+    ],
+    "bukti_verifikasi_lokal": "node --check lolos untuk supabase-live.js, app.js, qa-suite.js; harness Node /tmp/test-v161.js: 26/26 PASS (builder URL direct+proxy, proxy default MATI + toggle + kembali, signIn gagal-jaringan menyimpan TypeError/Failed to fetch/endpoint, signIn HTTP-400 menyimpan endpoint, restGet gagal-jaringan, formatAuthDiag, ketiga predikat Q58-Q60, proxy tidak bocor sesudah QA); MD5 sesudah patch — index.html 3b21d05091ff1f1a7a0322206d0de110, assets/js/supabase-live.js 6ad46684039b6d16966d63069724af43, assets/js/app.js b70251987d1e4e5aa1bb0841af21fd75, assets/js/qa-suite.js f3728cbede6571845c3b119ad081e433",
+    "yang_masih_butuh_bukti_live": "artifact.inspect (repair_authorized=true) WAJIB: (a) header respons + pesan console persis saat login gagal di browser segar — putuskan CSP vs CORS vs net; (b) QA 60/60 PASS + runUx 31/31 TUNTAS di 1280px & 390px di halaman live; (c) uji pembeda Google Fonts termuat/tidak; (d) sesudah terbit, user menguji ulang login Admin (gayuh3@gmail.com) dan membaca baris Teknis di modal bila masih gagal. Bila inspect membuktikan CSP connect-src: koordinator mengaktifkan rute proxy '/api/supabase/*' + proxy=true sesuai otorisasi bersyarat user, ATAU membuka izin domain bila platform menyediakan fieldnya — keduanya di luar kewenangan subagen ini.",
+    "instruksi_koordinator": "1) Terbitkan patch ini via artifact.edit (4 berkas sumber: index.html +1 baris; assets/js/supabase-live.js; assets/js/app.js; assets/js/qa-suite.js — diff terhadap .space-build terlampir di laporan Frontend QA). 2) Jalankan artifact.inspect (repair_authorized=true) sampai QA 60/60 + runUx 31/31 di 1280px & 390px. 3) Di inspect, catat header respons halaman + pesan console saat login gagal + status muat Google Fonts. 4) Bila akar = CSP connect-src: buat rute server same-origin /api/supabase/* (teruskan method+path+query+header apikey/Authorization/Content-Type ke https://kjnjwgteeubcljjcjbiw.supabase.co, tanpa menyimpan rahasia apa pun di server/bundel) + set proxy=true di config tanam, lalu inspect ulang + minta user uji login. 5) Jangan ubah status 5/5 DONE Gelombang 3A.",
+    "batas_dipatuhi": "Tidak meminta GEMINI_API_KEY, kredensial IG/Threads/TikTok, atau password admin; tidak ada nilai rahasia dicetak di chat/log/kode/state; login Admin tetap verifikasi user sendiri; autopilot_enabled FALSE; pagar v15 utuh",
+    "perbaikan": "v16.1 diterbitkan: (1) supabase-live.js — pembentuk URL slAuthUrl/slRestUrl/slJoinUrl dipakai semua panggilan; slNetErr menyimpan nama+pesan+endpoint; dukungan mode proxy same-origin (isProxyMode/setProxyMode/getApiBase), default MATI; (2) app.js — formatAuthDiag + submitAuth menampilkan baris Teknis: <nama> — <pesan> • <endpoint> + window.__MC_LAST_AUTH_ERROR__; (3) index.html +1 baris <p id=authDiag>; (4) qa-suite.js +3 cek Q58-Q60 (total QA 60) + skenario runUx S31 (total 31); (5) footer Space v16 -> v16.1. space.json SENGAJA TIDAK diubah (tetap static; tidak ada field izin domain/CSP terverifikasi); rute /api/supabase/* belum ada; proxy hanya boleh dinyalakan bersama runtime ber-server + rute penerus.",
+    "bukti_qa": "QA live 60/60 PASS (panel QA halaman live; termasuk Q58 diagnostik transparan, Q59 URL bersih, Q60 proxy default MATI).",
+    "bukti_runux": "runUx live 31/31 TUNTAS (sesi audit kedua hingga tuntas; hitungan TUNTAS=31, GAGAL=0; baris S31 eksplisit TUNTAS; 8 temuan feedback informasional, bukan kegagalan; audit 390px 0 overflow). CATATAN JUJUR: sesi probe pertama terputus di tengah runUx dan capture yang tersimpan menampilkan panel awal (Belum ada uji UX yang dijalankan) — hasil 31/31 teramati tuntas di sesi kedua, tidak persisten di capture sesi pertama.",
+    "bukti_live": "Percobaan login sungguhan via probe (kredensial uji salah): pesan utama Tidak bisa mencapai server + baris Teknis: TypeError — Failed to fetch • <endpoint auth>; kata sandi dikosongkan; request POST bersih. Modal Pengaturan Koneksi: kunci publik sudah terpasang. Mode LIVE baca saja aktif. Pagar v15 utuh; autopilot FALSE; pemindai secret 0 pola rahasia server.",
+    "keterbatasan": "Header respons halaman (CSP/connect-src) tidak dapat dibaca dari sandbox audit — akar CSP platform belum definitif. Realtime sungguhan tetap belum terbukti di sandbox (egress lockdown). Pembuktian akhir: uji login Admin user di browser sendiri + salin baris Teknis bila gagal.",
+    "butir_tertunda": [
+      "Uji ulang login Admin oleh user (gayuh3@gmail.com) + salin baris Teknis bila gagal",
+      "Keputusan arsitektur (proxy same-origin / izin domain) bila bukti definitif muncul — kode proxy sudah siap, default MATI",
+      "§9.2 RPC pencatatan QA ke agent_run_logs (terbuka, bukan penghalang)"
+    ]
+  },
+  "rantai_delegasi": {
+    "koordinator_pelaksana": "Koordinator Pelaksana Gelombang 3A (subagent)",
+    "koordinator_utama": "Muse",
+    "pemilik_wp": {
+      "WP-3A-0": "Orchestrator + Agen R&D",
+      "WP-3A-1": "Orchestrator + Ops Guardian",
+      "WP-3A-2": "Orchestrator + Quality Gate",
+      "WP-3A-3": "Renderer & Archivist + Orchestrator",
+      "WP-3A-4": "Frontend QA"
+    }
+  },
+  "tahap_run_ini": "LANJUTAN 2026-12-05 16:53 WIB: WP-3A-2 dijalankan oleh koordinator lanjutan (Orchestrator + Quality Gate). WP-3A-3 dan WP-3A-4 TIDAK termasuk run ini.",
+  "work_packages": {
+    "WP-3A-0": {
+      "bukti_grep_cost_estimate_usd": "grep -rn \"cost_estimate_usd\" agents/ supabase/ tools/ -> 0 kemunculan (exit 1), 2026-12-05; diverifikasi ulang oleh koordinator. 11 piagam agen diubah (cost_estimate_usd -> cost_estimate_idr, masing-masing 1 kemunculan); supabase/schema.sql tidak disentuh (sudah 0); docs/ di luar AUDIT_*: 3 kemunculan tersisa yang sengaja tidak diubah (2 catatan verifikasi historis di OVERHAUL_IDR_UI_V14_STATE.json + definisi gerbang di berkas state ini sendiri); arsip audit beku 1 kemunculan tidak disentuh.",
+      "gerbang": "MD5 di REVISI_V15_TERPADU_STATE.json cocok 100% dengan disk DAN grep -rn \"cost_estimate_usd\" agents/ supabase/ tools/ = tepat 0 kemunculan.",
+      "judul": "Kebersihan Pra-Koneksi (Sapu Sisa Kolom Lama & Sinkronisasi 2 MD5 v15)",
+      "md5_sebelum": {
+        "catatan": "Entri md5_akhir di docs/REVISI_V15_TERPADU_STATE.json; sudah dinyatakan superseded pasca-perbaikan konfirmasi (awalan baru dilaporkan inspeksi: index.html 4d65f827..., js/qa-suite.js bbd55ba9...). Nilai penuh dihitung ulang dari disk pada WP ini (hukum U-09).",
+        "index.html": "d68e3891b908e021434c27b2da2bfc90",
+        "js/qa-suite.js": "4d7f013bac3120f2ac86e3e41673a402"
+      },
+      "md5_sesudah": {
+        "index.html": "4d65f827356f3556bdd78184ffdd58b2",
+        "js/qa-suite.js": "bbd55ba9b9f3f45ab37b6d578ada2155"
+      },
+      "pemilik": "Orchestrator + Agen R&D",
+      "status": "DONE"
+    },
+    "WP-3A-1": {
+      "gerbang": "Seluruh variabel lingkungan Gelombang 3A aktif di secret store server dengan 0 bocoran nilai di chat, log, atau git repo.",
+      "judul": "Serah Terima Aman 4 Kelompok Kredensial Infrastruktur",
+      "kelompok": {
+        "google_drive": {
+          "alasan": "OTORISASI PENGECUALIAN SATU KALI user 2026-12-05 18:49 WIB atas aturan larangan kredensial di chat. Ketiga nilai Drive (CLIENT_ID, CLIENT_SECRET, ROOT_FOLDER_ID) disimpan ke berkas .env server lokal (chmod 600, masuk .gitignore; .env belum ada sebelumnya, dibuat dari .env.example). ROOT_FOLDER_ID disimpan sebagai ID murni (diekstrak dari URL folder sesuai FASE2_CHECKLIST: salin ID dari URL-nya). Nilai rahasia TIDAK dicetak di chat/log/state (hanya nama variabel). GOOGLE_DRIVE_REFRESH_TOKEN masih kosong — menunggu kode OAuth dari user. URL otorisasi diterbitkan (scope drive, access_type=offline, prompt=consent, redirect_uri=http://localhost). Sesudah user mengirim code, tukar menjadi refresh token ke .env, lalu lanjut WP-3A-3 Drive + WP-3A-4. PERKEMBANGAN 2026-12-05 18:56 WIB: user mengirim kode otorisasi. Penukaran pertama GAGAL karena timeout jaringan ke oauth2.googleapis.com (31 dtk, jawaban tidak kembali); percobaan ulang menjawab HTTP 400 invalid_grant — kode sudah terpakai (kemungkinan penukaran pertama diproses Google tetapi jawabannya hilang di timeout; kode sekali pakai). Refresh token BELUM tersimpan (.env masih kosong untuk nilainya). Menunggu kode otorisasi BARU dari user (klik ulang tautan dengan prompt=consent). KODE BARU 2026-12-05 19:00 WIB: penukaran BERHASIL (status 200, scope drive) — refresh token tersimpan di .env (chmod 600 tetap); verifikasi Drive API: folder root terbaca (nama: WA Content Generator Project). Koordinator WP-3A-3 Drive + WP-3A-4 didelegasikan paralel 19:00.",
+          "kartu": null,
+          "status": "REFRESH_TOKEN_TERSIMPAN_TERVERIFIKASI",
+          "variabel": [
+            "GOOGLE_DRIVE_CLIENT_ID",
+            "GOOGLE_DRIVE_CLIENT_SECRET",
+            "GOOGLE_DRIVE_ROOT_FOLDER_ID",
+            "GOOGLE_DRIVE_REFRESH_TOKEN (panduan pertukaran OAuth)"
+          ]
+        },
+        "renderer_admin": {
+          "alasan": "RENDERER_API_KEY acak 32-byte hex dibangkitkan dan disimpan di .env lokal (chmod 600) 2026-12-05 18:50 atas otorisasi pengecualian satu kali user. ADMIN_PIN DIPENSIUNKAN — digantikan penuh oleh Supabase Auth JWT (akun admin gayuh3@gmail.com sudah ada + terverifikasi di WP-3A-2); tidak ada variabel ADMIN_PIN di .env.",
+          "kartu": null,
+          "status": "RENDERER_KEY_DI_ENV_ADMIN_PIN_PENSIUN",
+          "variabel": [
+            "RENDERER_API_KEY",
+            "ADMIN_PIN"
+          ]
+        },
+        "supabase": {
+          "alasan": "Hostname proyek diterima dari user 2026-12-05 16:30 WIB: kjnjwgteeubcljjcjbiw.supabase.co (alamat proyek, bukan rahasia). Konektor custom.supabase dibuat (helper ~/workspace/custom-connectors/custom.supabase/bin/supabase.py). AKAR MASALAH DITEMUKAN 2026-12-05 16:46: penukaran kredensial bersifat PLACEMENT-SCOPED — registrasi pertama bearer_header hanya mengisi Authorization, padahal gateway Supabase menuntut kunci di header `apikey`; dua verifikasi (16:37, 16:46) menjawab HTTP 401 + Storage 400 apapun yang user tempel. PERBAIKAN: konektor didaftar ulang placement custom_header:apikey; helper memakai add_surrogate_to_request bawaan. SERVICE_ROLE TERVERIFIKASI 2026-12-05 16:50: rest-get '' HTTP 200 (dokumen OpenAPI PostgREST) + storage-buckets HTTP 200 [] (belum ada bucket). ANON TERVERIFIKASI 2026-12-05 16:53 via konektor custom.supabase-anon (helper ~/workspace/custom-connectors/custom.supabase-anon/bin/supabase-anon.py): GET /rest/v1/stories -> 404 PGRST205 (kunci diterima, tabel belum ada — migrasi belum jalan). Catatan verifikasi: root /rest/v1/ menjawab 401 'Secret API key required' untuk anon key — itu BUKAN kunci salah, melainkan endpoint root yang memang butuh secret key. Akun admin Supabase Auth masih menunggu untuk uji peran authenticated. WP-3A-2 didelegasikan ke koordinator lanjutan (Orchestrator + Quality Gate) 2026-12-05 16:53.",
+          "kartu": "https://agent.meta.ai/connect/api-key?service=supabase-anon&spec=eyJjb25uZWN0b3IiOnsiaG9zdHMiOlsia2puandndGVldWJjbGpqY2piaXcuc3VwYWJhc2UuY28iXSwibW9kZSI6ImFwaV9rZXkiLCJuYW1lIjoiY3VzdG9tLnN1cGFiYXNlLWFub24iLCJ0b2tlbl9wcm94eSI6W3siZmllbGQiOiJhY2Nlc3NfdG9rZW4iLCJwbGFjZW1lbnQiOnsiY3VzdG9tX2hlYWRlciI6ImFwaWtleSJ9fV19LCJ2ZXJzaW9uIjoyfQ&session_id=22aaf804-d4cf-426a-8d1d-0a4a80bf1174",
+          "status": "DONE",
+          "variabel": [
+            "SUPABASE_URL (hostname diterima: kjnjwgteeubcljjcjbiw.supabase.co)",
+            "SUPABASE_SERVICE_ROLE_KEY (kartu ini)",
+            "SUPABASE_ANON_KEY (kartu berikutnya)",
+            "akun admin Supabase Auth"
+          ]
+        },
+        "telegram_bot": {
+          "alasan": "Kartu brankas diluncurkan 2026-12-05 via request_api_access (provider custom.telegram, api_hosts api.telegram.org, api_key di segmen path URL /bot{}). Konektor custom.telegram dibuat (helper ~/workspace/custom-connectors/custom.telegram/bin/telegram.py). Verifikasi getMe GAGAL 3x dengan HTTP 404 (16:22, 16:25, 16:28 WIB) — penyebabnya ternyata di sisi helper, BUKAN token user: url_with_surrogate_path_segment bawaan meng-encode surrogate (':' -> '%3A') sehingga penukaran Sentinel tidak mengenali dan Telegram menerima surrogate literal sebagai token. Perbaikan: helper kini menyisipkan surrogate mentah (_url_with_raw_surrogate); getMe terverifikasi HTTP 200 — bot @wacontent_bot (id 9090144113, 'Orchestrator Content Auto Gen'). TELEGRAM_CHAT_ID masih menunggu: getUpdates 2026-12-05 kosong (user belum mengirim pesan uji ke bot). KOREKSI KOORDINATOR UTAMA 2026-12-05 19:41: label status lama sudah kedaluwarsa — TELEGRAM_CHAT_ID 609492771 sudah ditemukan 2026-12-05 17:42 (getUpdates: /start + Test) dan dipakai TEST-3A 17:43; status diperbaiki menjadi DONE.",
+          "kartu": "https://agent.meta.ai/connect/api-key?service=telegram&spec=eyJjb25uZWN0b3IiOnsiaG9zdHMiOlsiYXBpLnRlbGVncmFtLm9yZyJdLCJtb2RlIjoiYXBpX2tleSIsIm5hbWUiOiJjdXN0b20udGVsZWdyYW0iLCJ0b2tlbl9wcm94eSI6W3siZmllbGQiOiJhY2Nlc3NfdG9rZW4iLCJwbGFjZW1lbnQiOnsidXJsX3BhdGhfc2VnbWVudCI6Ii9ib3R7fSJ9fV19LCJ2ZXJzaW9uIjoyfQ&session_id=22aaf804-d4cf-426a-8d1d-0a4a80bf1174",
+          "status": "DONE",
+          "variabel": [
+            "TELEGRAM_BOT_TOKEN",
+            "TELEGRAM_CHAT_ID (panduan pengambilan dari pesan uji)"
+          ]
+        },
+        "alasan": " TELEGRAM_CHAT_ID DITEMUKAN 2026-12-05 17:42 WIB: 609492771 (chat pribadi @noobm4ster; getUpdates: /start + \"Test\")."
+      },
+      "pemilik": "Orchestrator + Ops Guardian",
+      "status": "DONE",
+      "alasan": "DITUTUP koordinator utama 2026-12-05 19:41: keempat kelompok terverifikasi selesai — Telegram (bot @wacontent_bot getMe 200, chat ID 609492771 ditemukan 17:42), Supabase (konektor terverifikasi), Drive (refresh token tersimpan + folder root terverifikasi 19:00), Renderer/Admin (RENDERER_API_KEY di .env, ADMIN_PIN pensiun). Status induk sebelumnya IN_PROGRESS hanya karena belum pernah dibalik."
+    },
+    "WP-3A-2": {
+      "gerbang": "Migrasi live berhasil; anon ditolak 0 baris; authenticated SELECT ok + INSERT/UPDATE/DELETE langsung ditolak + mutasi hanya via 4 rpc_*; upload .jpg KAS-001 ke bucket HTTP 200 lalu dibersihkan.",
+      "judul": "Migrasi Skema Supabase (91 Statement), Bucket carousel-slides & Uji Keamanan RLS/RPC",
+      "pemilik": "Orchestrator + Quality Gate",
+      "status": "DONE",
+      "alasan": "MIGRASI (butir 1) TERHALANG JALUR EKSEKUSI — bukan isi skema. Skema terverifikasi: 91 statement (pglast hitung ulang 2026-12-05: 7 CreateStmt, 7 CreatePolicyStmt, 4 CreateTrigStmt, 6 CreateFunctionStmt, 2 ViewStmt, 2 InsertStmt, 9 IndexStmt, 9 GrantStmt, 11 DropStmt, 32 AlterTableStmt, 1 CreateExtensionStmt, 1 DoStmt), MD5 fa2c7a93a157f7a13b1eb6b698fad80e (cocok WP-IDR-1). PostgREST TIDAK BISA menjalankan DDL; endpoint /pg/query sudah tidak ada (probe POST/GET -> HTTP 404 'requested path is invalid', 2026-12-05); Management API butuh PAT (tidak ada di serah terima); psql tidak terpasang + database password belum diserahkan. JALUR DIPILIH: (a) Supabase Dashboard SQL Editor lewat browser task (tanpa kredensial baru, memakai sesi dashboard user) — TIDAK BISA dieksekusi subagent (tanpa browser); runbook siap di docs/RUNBOOK_MIGRASI_SUPABASE_3A-2.md untuk didelegasikan koordinator utama. Skrip uji + butir 2-3 di bawah ini selesai dan tidak perlu diulang. TINDAK LANJUT 2026-12-05 16:59 WIB: koordinator utama meluncurkan browser task migrasi (cloud, Supabase Dashboard SQL Editor proyek kjnjwgteeubcljjcjbiw, SQL lengkap 870 baris verbatim dari schema.sql) — menunggu hasil browser task; bila sukses, skrip uji keamanan dijalankan ulang. HASIL BROWSER TASK 2026-12-05 17:00-17:08 WIB: migrasi BERHASIL (SQL Editor: \"Success. No rows returned\", 0 rows). Catatan: editor menampilkan skrip berakhir di baris 775 dari 870 baris berkas — awal (header) dan akhir (blok DO Realtime $$;) terverifikasi di layar, run sukses tanpa error. VERIFIKASI KOORDINATOR UTAMA 17:08: TABEL ADA tetapi HAK AKSES HILANG — service_role rest-get stories/system_config -> HTTP 403 code 42501 \"permission denied for table stories\" (hint: GRANT SELECT ON public.stories TO service_role); anon -> HTTP 401 42501 (hint GRANT ... TO anon). Penyebab: schema.sql TIDAK PERNAH memberi GRANT tabel ke peran apa pun dan default Supabase proyek ini tidak menutupinya — celah skema, bukan kegagalan migrasi. PERBAIKAN: 9 pernyataan GRANT + ALTER DEFAULT PRIVILEGES (USAGE schema; SELECT semua tabel ke anon+authenticated; ALL tabel/sequence/fungsi ke service_role; default privileges postgres) dikirim sebagai follow-up ke browser task yang sama 17:08 — RLS tetap pengatur akses (anon tanpa policy tetap 0 baris). Sesudah GRANT terverifikasi, jalankan ulang tools/test_supabase_security.py + cek view v_token_cost_summary_idr (untuk memastikan ekor skema baris 775-870 tidak terpotong). VERIFIKASI PASCA-GRANT (koordinator utama, 2026-12-05 17:11 WIB): tools/test_supabase_security.py = 16 PASS / 1 BLOCKED (exit 2 sesuai rancangan) — prasyarat 2/2, seed id=1 (autopilot=false, kurs 16200, plafon 150000) PASS, anon GET 7 tabel -> 0 baris PASS, anon INSERT + RPC ditolak PASS, ke-4 RPC ditolak penjaga auth.role() PASS (membuktikan fungsi RPC ADA). system_config rest-get -> 1 baris benar; stories -> []; v_token_cost_summary_idr -> [] (view ADA); v_error_registry -> [] (view ADA). Kekhawatiran baris 775/870 TERJAWAB: ekor skema terpasang utuh. Satu-satunya yang tersisa: bagian (b) authenticated — BLOCKED menunggu keputusan user (pengguna uji sekali-pakai vs akun admin). Koordinator penutup didelegasikan 17:11 untuk perbaikan permanen GRANT di schema.sql + verifikasi akhir + penutupan pencatatan. PENUTUP (koordinator penutup, 2026-12-05 17:11 WIB): blok GRANT + ALTER DEFAULT PRIVILEGES (9 pernyataan verbatim yang dijalankan live 17:10) DITAMBAHKAN PERMANEN ke supabase/schema.sql sesudah blok RLS/policy, dengan komentar Bahasa Indonesia yang menjelaskan celah 42501 — MD5 BARU f9f7a4ad5966d68dd98f4608586da27c (lama fa2c7a93a157f7a13b1eb6b698fad80e), 898 baris, pglast PARSE OK 100 statement (91 lama + 9 baru; GrantStmt 9->14, AlterDefaultPrivilegesStmt 0->4; semua hitungan lain tidak berubah). VERIFIKASI AKHIR: tools/test_supabase_security.py = 16 PASS / 1 BLOCKED (sama persis seperti 17:11; tidak ada PASS yang berubah menjadi FAIL) — prasyarat 2/2, seed id=1 benar, anon GET 7 tabel -> 0 baris, anon INSERT + RPC ditolak, ke-4 RPC ditolak penjaga auth.role() (membuktikan fungsi RPC ADA). Satu-satunya yang tertahan: bagian (b) authenticated — MENUNGGU KEPUTUSAN USER (pengguna uji sekali-pakai vs serahkan akun admin); TIDAK diluluskan paksa. KEPUTUSAN USER 2026-12-05 17:26 WIB: uji authenticated memakai AKUN ADMIN SUPABASE AUTH yang diserahkan (BUKAN pengguna uji sekali-pakai). Koordinator bagian (b) didelegasikan 17:26 untuk menentukan + melaksanakan langkah aman perolehan JWT (batas: password tidak pernah lewat chat; nilai vault tidak bisa dibaca kembali; kartu request_login supabase.com DILARANG karena akan menggantikan login dashboard gayuh tri@gmail.com yang baru disimpan). KOORDINATOR BAGIAN (b) (17:27 WIB): Auth Admin API TERVERIFIKASI bekerja via apikey-only (list users HTTP 200). TEMUAN MENENTUKAN: proyek punya 0 pengguna Auth — AKUN ADMIN AUTH BELUM ADA. Login dashboard (gayuh tri@gmail.com) adalah akun Supabase, BUKAN pengguna Auth proyek; jadi tidak ada akun yang bisa diserahkan/dipakai. Mekanisme JWT sudah disiapkan + tervalidasi sebagian: generate_link magiclink (POST Admin API) dan /verify (token_hash palsu -> 403 otp_expired, bentuk endpoint sah). PELAJARAN + BERSIH-BERSIH: probe generate_link untuk email tak ada menjawab HTTP 200 dan MEMBUAT pengguna baru (tak terkonfirmasi) — efek samping itu segera dihapus (DELETE HTTP 200, daftar kembali 0 pengguna). Helper tools/get_admin_jwt.py ditulis (penjaga: menolak email tak dikenal, exit 2, tidak membuat pengguna, tidak menulis berkas; teruji) — alurnya: cek pengguna ada -> generate_link magiclink -> verify token_hash -> JWT ke berkas mode 0600 -> uji -> hapus. BLOCKED: user harus membuat dulu akun admin Auth di dashboard (Authentication -> Users -> Add user, email + password, auto-confirm) atau lewat browser task dengan entri aman; sesudah itu bagian (b) dijalankan ulang. PENUTUP 2026-12-05 17:42 WIB: akun admin gayuh3@gmail.com dibuat user (terkonfirmasi, dibuat 17:41 WIB) — tools/get_admin_jwt.py berhasil memperoleh JWT (magiclink -> verify) dan tools/test_supabase_security.py --jwt-file = 33 PASS / 0 BLOCKED (exit 0): authenticated GET 7 tabel + 2 view -> 200, tulis langsung ditolak 403, ke-4 rpc_* positif (toggle_autopilot(false) -> False; human_gate approve -> scheduled; update_system_config -> 200), baris uji + pesan Human Gate dibersihkan (204). Berkas JWT /tmp/jwt-admin.txt sudah dihapus (terverifikasi tidak ada). WP-3A-2 DITUTUP PENUH.",
+      "bukti_bucket": "Bucket carousel-slides DIBUAT via Storage API (service-role) 2026-12-05 16:56 WIB: create-bucket -> {\"name\": \"carousel-slides\"}; storage-buckets -> public=true, file_size_limit=5242880, allowed_mime_types=[image/jpeg, image/png], created_at 2026-12-05T09:56:37.325Z. Helper supabase.py ditambah perintah create-bucket/upload/delete-object (tercatat di docstring helper).",
+      "bukti_upload": "Upload slide-1.jpg KAS-001 (output/KAS-001_Part1/ig/slide-1.jpg, JPEG 1080x1350, 348282 byte) ke test-3a/slide-1.jpg -> {\"Key\": \"carousel-slides/test-3a/slide-1.jpg\", \"Id\": \"ef3cba9d-5c73-43ad-996d-f47fc6304039\"}; URL publik GET -> HTTP 200 image/jpeg 348282 byte, MD5 unduhan a1f0cbb58f69330b7b275a934a209d6a SAMA dengan sumber; delete-object -> 'Successfully deleted'; URL sesudah hapus -> HTTP 400 (objek hilang); bucket tetap ada.",
+      "bukti_uji_keamanan": "Skrip tools/test_supabase_security.py ditulis (stdlib saja, kunci via surrogate konektor, JWT hanya via --jwt-file, tidak pernah dicetak). Dijalankan pra-migrasi 2026-12-05: exit 2, [PASS] service-role key diterima (OpenAPI 200), [BLOCKED] migrasi belum jalan (PGRST205) — sesuai rancangan. Bagian (a) anon + (c) RPC-service-role + (d) seed akan jalan otomatis sesudah migrasi. Bagian (b) authenticated TETAP BLOCKED TERBUKA: akun admin Supabase Auth belum diserahkan (tidak diminta lewat chat); skrip melaporkannya BLOCKED bila --jwt-file tidak diberikan. Alternatif yang dicatat (bukan dieksekusi): buat pengguna uji sekali-pakai via Auth Admin API dengan service-role lalu hapus — perlu keputusan user/koordinator utama karena menyentuh Auth proyek.",
+      "bukti_pra_migrasi": "Kunci diterima: service-role rest-get '' HTTP 200 OpenAPI; anon + service-role GET stories/system_config -> 404 PGRST205 (tabel belum ada) — baseline jujur pra-migrasi, BUKAN bukti tolak RLS.",
+      "butir_selesai": [
+        "bucket carousel-slides (buat + verifikasi)",
+        "uji unggah .jpg + verifikasi URL publik + pembersihan",
+        "skrip uji keamanan (siap jalan pasca-migrasi)",
+        "hitung ulang skema 91 statement + MD5",
+        "runbook migrasi browser task",
+        "eksekusi migrasi schema.sql (17:08, Success)",
+        "perbaikan GRANT tabel live (17:10, Success)",
+        "verifikasi pasca-GRANT: 16 PASS (anon + RPC + seed + view)",
+        "perbaikan permanen blok GRANT di schema.sql (MD5 baru f9f7a4ad..., 100 statement, PARSE OK)",
+        "verifikasi akhir 16 PASS / 1 BLOCKED (tidak ada regresi)",
+        "uji authenticated bagian (b): 33/33 PASS"
+      ],
+      "butir_tertunda": [],
+      "pemicu_lanjut": "User membuat akun admin Supabase Auth di dashboard (Authentication -> Users -> Add user, email + password, auto-confirm); lalu koordinator bagian (b) mengambil JWT via tools/get_admin_jwt.py dan menjalankan tools/test_supabase_security.py --jwt-file.",
+      "md5_schema_baru": "f9f7a4ad5966d68dd98f4608586da27c (lama fa2c7a93a157f7a13b1eb6b698fad80e; 100 statement, pglast PARSE OK)"
+    },
+    "WP-3A-3": {
+      "gerbang": "Subfolder + upload slide KAS-001 di Drive terverifikasi lalu dibersihkan; baris TEST-3A pending_human -> Approve/Reject via Telegram memperbarui DB secara idempoten lalu dibersihkan.",
+      "judul": "Jabat Tangan Live Google Drive & Telegram Bot (Approval Loop TEST-3A)",
+      "pemicu_lanjut": "Kartu WP-3A-1 terisi user (Drive + Telegram) DAN WP-3A-2 DONE.",
+      "pemilik": "Renderer & Archivist + Orchestrator",
+      "status": "DONE",
+      "alasan": "BAGIAN TELEGRAM DONE PENUH (2026-12-05 17:43 WIB). BAGIAN DRIVE DONE PENUH (2026-12-05 19:02 WIB): jabat tangan lengkap — subfolder uji dibuat, slide KAS-001 diunggah + terverifikasi byte-identik (MD5 sama dengan sumber), lalu berkas + subfolder dibersihkan dan ketiadaannya terverifikasi (404 + daftar kosong). Helper tools/drive.py dibuat (membaca .env + alur refresh token, tanpa nilai rahasia di kode). WP-3A-3 DITUTUP PENUH.",
+      "bukti_telegram": "Loop TEST-3A DONE 2026-12-05 17:43 WIB. Baris uji: stories TEST-3A id 8597a165-55bb-4ffe-b37f-f84a7ddd509d, status pending_human, cost_estimate_idr 1500.00 (estimasi uji, dalam amplop resmi Rp 1.100-1.900/cerita; model_id hydrogen, profil SIMULASI). Kartu Human Gate Bahasa Indonesia terkirim ke chat 609492771 (message_id 3) dengan tombol Approve/Reject (callback hg:TEST-3A:approve/reject). User mengetuk SETUJU (callback update 357843035). Pemrosesan: JWT admin segar via tools/get_admin_jwt.py (berkas dihapus sesudah dipakai) + rpc_human_gate_decision via kunci anon -> status scheduled (1 panggilan RPC). Uji penjaga idempotensi LULUS: pemanggilan ulang keputusan yang sama dilewati (skip_already_decided, 0 RPC), jumlah agent_messages TEST-3A tetap 1. Pembersihan terverifikasi independen: stories/agent_messages/agent_run_logs TEST-3A semuanya kosong sesudah hapus. Pesan konfirmasi terkirim ke chat. TEMUAN KECIL: answerCallbackQuery gagal 2x HTTP 400 (kemungkinan query kedaluwarsa selama pembuatan JWT) — tombol sempat berputar, tapi keputusan tetap diproses dan pesan konfirmasi terkirim. PELAJARAN UNTUK LOOP PRODUKSI: jawab callback SEGERA saat diterima, baru kerjakan DB sesudahnya. Skrip: tools/test3a_setup.py + tools/telegram_hg_poller.py; hasil: /tmp/test3a_result.json (outcome DONE).",
+      "bukti_drive": "Jabat tangan Drive 2026-12-05 19:02 WIB via tools/drive.py (refresh_token -> access_token dari .env, tanpa nilai rahasia dicetak). folder-get root -> 200, folder WA Content Generator Project. mkdir UJI-3A-20261205 -> 200, id 1fpAQg2hfTg5yU1LNYe6xLNsNSyu0Tc0a, induk = folder root. upload slide-1.jpg KAS-001 (output/KAS-001_Part1/ig/slide-1.jpg, JPEG 1080x1350, 348282 byte) -> 200, id 15aYeq3-HsUlmNJbsv_3-bhoUFWmiRCGJ, image/jpeg, size 348282, induk = folder uji. Verifikasi: file-get -> 200 (nama/tipe/ukuran/induk benar); list folder uji -> tepat 1 berkas; file-md5 -> a1f0cbb58f69330b7b275a934a209d6a, 348282 byte, SAMA PERSIS dengan MD5 sumber. Pembersihan: delete berkas -> 204, file-get sesudah hapus -> 404 File not found, list folder uji -> []. delete subfolder -> 204, file-get folder -> 404, list root -> []. Folder root kembali kosong seperti semula.",
+      "butir_selesai": [
+        "baris uji TEST-3A (pending_human + estimasi biaya Rp 1.500)",
+        "kartu Human Gate terkirim (message_id 3)",
+        "klik Setuju user diproses -> status scheduled (1 RPC)",
+        "uji penjaga idempotensi lulus (klik ganda tanpa efek)",
+        "pembersihan baris uji terverifikasi",
+        "subfolder uji Drive dibuat (UJI-3A-20261205)",
+        "unggah slide KAS-001 ke Drive + verifikasi MD5 identik",
+        "pembersihan berkas + subfolder uji terverifikasi",
+        "helper tools/drive.py (.env + refresh token)"
+      ],
+      "butir_tertunda": []
+    },
+    "WP-3A-4": {
+      "gerbang": "v16 terbit; >= 53 cek QA_CHECKS 100% PASS di live; SIMULATION_GUARD mengunci runUx/simulasi saat LIVE_MODE aktif; 0 rahasia server di bundel klien; assets/icon.webp 512x512 utuh.",
+      "judul": "Penyambungan Dual-Mode Live pada Mission Control (v16: MOCK + LIVE Supabase Realtime)",
+      "pemicu_lanjut": "WP-3A-2 dan WP-3A-3 DONE (Supabase + Drive + Telegram live).",
+      "pemilik": "Frontend QA",
+      "status": "DONE",
+      "alasan": "DITUTUP PENUH koordinator utama 2026-12-05 22:07: aktivasi LIVE selesai. Anon key diambil dari Dashboard Supabase via browser task 21:55 (Settings → API Keys Legacy; login tersimpan; captcha diselesaikan user; tidak ada perubahan di proyek; nilai TIDAK ditulis di state ini) dan ditanam di index.html:688 via artifact.edit (grep: anonKey kosong 0 kemunculan). Modal Pengaturan Koneksi + override localStorage + Q57/S30 terbit. artifact.inspect (repair_authorized=true): SATU cacat ditemukan & diperbaiki — asersi S30 masih menuntut kunci kosong sesudah hapus-override, padahal resolver benar mengembalikan kunci bawaan; diperbaiki agar memverifikasi fallback persis ke nilai bawaan. Verifikasi probe halaman live: QA 57/57 PASS, runUx 30/30 TUNTAS (1280px & 390px); modal koneksi: kunci publik sudah terpasang (nilai bawaan); mode LIVE baca saja: lencana LIVE + kartu Memuat dari database; modal Masuk Admin terbuka/tertutup (Escape); kembali MOCK; pagar v15 utuh; autopilot FALSE; 0 rahasia server di bundel (anon diizinkan sesuai otorisasi user). KETERBATASAN JUJUR: koneksi jaringan Supabase sungguhan (Realtime) tidak dapat dibuktikan di sandbox audit (egress lockdown memblokir host luar) — login Admin user adalah pembuktian akhir. Keputusan user 21:41 (tanam bawaan + override localStorage; pemindai disesuaikan; fallback eyJ) dilaksanakan penuh; fallback TIDAK diperlukan (artifact.edit menerima kunci).",
+      "bukti_qa": "QA live 57/57 PASS di 1280px & 390px (panel QA; termasuk Q57 pemindai secret: anon diizinkan, 4 rahasia server 0 toleransi).",
+      "bukti_runux": "runUx live 30/30 TUNTAS di 1280px & 390px (termasuk S30 modal koneksi + S29 modal Admin; lintasan internal 390px).",
+      "bukti_live": "Modal Pengaturan Koneksi: kunci publik sudah terpasang (nilai bawaan); mode LIVE baca saja: lencana LIVE + kartu Memuat dari database; modal Masuk Admin terbuka/tertutup (Escape); halaman kembali MOCK. Keterbatasan: Realtime sungguhan tidak terbukti di sandbox audit (egress lockdown) — login Admin user adalah pembuktian akhir.",
+      "butir_tertunda": [
+        "§9.2 RPC pencatatan QA ke agent_run_logs (tidak diputuskan; v16 memakai addFeed/panel)",
+        "Kunci legacy eyJ pensiun awal 2027 (catatan dashboard) — kunci baru sb_publishable_ tersedia; migrasi format kelak bila perlu",
+        "Pembuktian akhir aktivasi live: login Admin user di halaman live (email+password admin)"
+      ]
+    }
+  },
+  "tindak_lanjut_v16_2": {
+    "status": "SELESAI_PENYELIDIKAN_TANPA_PATCH",
+    "keputusan_user": "Bukti Teknis user 2026-12-05 23:02 WIB (tangkapan layar: TypeError — Failed to fetch pada /auth/v1/token?grant_type=password) + otorisasi bersyarat 22:31 TERPENUHI.",
+    "rantai_delegasi": "user TRI → Muse (koordinator utama) → koordinator pelaksana → Frontend QA (pemilik + pelaksana teknis)",
+    "akar_masalah": "Fetch dari DALAM iframe CVM_BUNDLE ke Supabase diblokir; BUKAN Supabase (POST /auth/v1/token dari VM dijawab 401 + Access-Control-Allow-Origin: *; preflight OPTIONS Origin:null lolos 200) dan BUKAN kode halaman (URL/header bersih, bundel byte-identik, 0 CSP di sumber). Diverifikasi ulang segar pada ronde ini.",
+    "penyelidikan_mekanisme": "Izin domain di space.json: TIDAK ADA bukti — space.json hanya punya runtime/platformVersion/entry/name/slug/managedCronJobs/targets/widgets (keenam Space di ts-spaces); grep allowedDomains|externalDomains|connectSrc|contentSecurity|proxy|allowlist di docs + SKILL.md + docs proyek = 0 relevan; bundel live 0 kemunculan Content-Security-Policy/connect-src. Proxy /api/supabase/*: TIDAK ADA rute — worker static hanya melayani aset (env.ASSETS.fetch); serverActions clientOnly:true, hasServerActions:false; tidak ada direktori api/ di .space-build; kontrak server fullstack hanya ActionsModule defineAction (tanpa fetch, tanpa Request/Response, tanpa pendaftaran rute); grep fetch( di server/src ketiga Space fullstack = 0. Dampak bila proxy=true dinyalakan sekarang: fetch ke /api/supabase/auth/v1/token dijawab 404 oleh asset worker (lebih buruk dan menyesatkan). Koreksi: butir 4 instruksi_koordinator v16.1 (buat rute server + set proxy=true) berasumsi rute itu bisa dibuat — asumsi GUGUR oleh bukti.",
+    "berkas_diubah": "TIDAK ADA (tidak ada patch v16.2; tidak ada verbatim_request untuk artifact.edit).",
+    "verifikasi_lokal": "node --check 6/6 assets/js/*.js OK; grep rahasia server 0 (service_role, TELEGRAM_BOT_TOKEN, GOOGLE_DRIVE_CLIENT_SECRET, RENDERER_API_KEY, GEMINI_API_KEY); harness Node /tmp/test-v162-baseline.js 19/19 PASS (kunci anon DUMMY, bukan nilai tanam): proxy default MATI + basis direct = host (Q60); URL auth/rest direct bersih (Q59); saklar proxy di memori ke basis /api/supabase + URL proxy benar lalu kembali direct; signIn gagal-jaringan menyimpan name/TypeError + endpoint auth direct tanpa kata sandi (Q58); rute /api/supabase/* tidak ada di .space-build.",
+    "verifikasi_live_inspect": "QA 60/60 PASS + runUx 31/31 TUNTAS di halaman live (panel: 60/60 PASS, 31/31 skenario tuntas, 0 GAGAL) dan CDP headless tepat 1280px & 390px (fails=[]); isProxyMode()=false, config source='bawaan'; sha256 index.html sumber == .space-build/index.html; keenam assets/js identik sumber/.space-build/.space-build-cvm; space.json tetap static tanpa rute /api/; audit platform pass, 0 console error, 0 overflow 390px; kegagalan fonts.googleapis.com adalah egress lockdown by design. Catatan MD5 index.html (berbeda dari catatan pelacak) TERSELESAIKAN: sha256 membuktikan bundel live konsisten dengan sumber.",
+    "keputusan_dibutuhkan_DECISION_NEEDED": "Opsi 1 — Terima keadaan (tanpa kerja): login live tetap terblokir di iframe; Space dipakai Mode MOCK; tidak ada v16.2. Opsi 2 — Rebuild sebagai fullstack + rancang ulang transport live lewat server actions (perubahan jenis artifact static→fullstack, perlu keputusan terpisah; fullstack menyimpan app.db; hanya static yang bisa dipublikasikan; BUKAN sekadar nyalakan proxy — butuh ronde desain R&D untuk membuktikan dulu action server boleh fetch ke Supabase, lalu tulis ulang supabase-live.js + QA/runUx ulang + verifikasi live; upaya besar, keberhasilan belum terjamin). Opsi 3 — Minta dukungan platform (izin domain): tidak ada jalur/field yang bisa diverifikasi dari repo; di luar kendali tim Space.",
+    "butir_tertunda": [
+      "Keputusan user atas 3 opsi di atas (DECISION_NEEDED)",
+      "Login Admin live tetap terblokir — tidak ada perbaikan dari sisi klien static; uji ulang baru bermakna sesudah satu opsi dipilih + dilaksanakan",
+      "§9.2 RPC pencatatan QA ke agent_run_logs (terbuka, bukan penghalang)"
+    ],
+    "batas_dipatuhi": "Tidak meminta GEMINI_API_KEY, kredensial IG/Threads/TikTok, atau password admin; tidak ada nilai rahasia dicetak di laporan/kode/state; set regresi emas tidak disentuh; autopilot tetap FALSE; Gelombang 3A tetap 5/5 DONE."
+  },
+  "tindak_lanjut_audit_split": {
+    "status": "SELESAI_AUDIT_VONIS_BISA_DENGAN_SYARAT",
+    "mandat": "Audit kelayakan arsitektur split 2026-12-05 23:43 WIB, MODE INVESTIGASI (R&D pemilik audit; Frontend QA + Computation/Verification Gate). Tanpa ubah kode, tanpa terbit ulang, Gelombang 3B ditahan.",
+    "vonis": "BISA DENGAN SYARAT",
+    "bagian_1": "Bundel MANDIRI: 100% statis murni (index.html hanya merujuk assets/; js/ root cermin basi terkonfirmasi); 0 ketergantungan Muse/CVM/window.parent; satu-satunya dependensi eksternal Google Fonts (kosmetik, ada fallback font sistem); 0 rahasia server (grep 0); tepat 1 eyJ (anon key di titik tanam). Koreksi: RLS 33/33 adalah hasil uji keamanan 33/33, BUKAN jumlah policy — faktanya 7 policy SELECT-only untuk authenticated + 4 RPC.",
+    "bagian_2": "CORS TERBUKTI: semua preflight OPTIONS 200 Allow-Origin *; POST login dummy 400 invalid_credentials (endpoint merespons, CORS echo origin + allow-credentials); GET system_config + view v_token_cost_summary_idr 200 body [] (RLS); RPC preflight 200; POST RPC anon-only 404 PGRST202 (fungsi butuh parameter p_enabled — guard BELUM terbukti live via HTTP; guard + REVOKE terbukti di schema.sql; pembuktian aman perlu inspeksi definisi live baca-saja). Tidak ada daftar CORS di Dashboard Supabase; Site URL/Redirect URLs soal redirect email, bukan CORS fetch — tidak ada yang perlu diubah di Dashboard. Log mentah: docs/audit-split-2026-12-05/.",
+    "bagian_3": "100% panggilan jaringan UI ke Supabase (5 fetch + 1 WebSocket, semua di supabase-live.js); 0 ke localhost/Muse. Keempat tombol kontrol memetakan ke 4 RPC (guard live-auth). TEMUAN KRITIS: tidak ada proses backend yang berjalan — tidak ada NOTIFY/webhook/cron; poller Telegram hanya skrip uji sekali jalan; perubahan dari Pages hanya diterapkan pada run berikutnya yang membaca DB. Tombol Jalankan Cerita Sekarang belum ada (hanya toast) — butuh tabel run_requests + RPC baru + KONSUMEN backend yang belum ada. Celah: growth_memory tidak masuk Realtime.",
+    "bagian_4": "FAKTA TERDOKUMENTASI: komputer tetap menyala, cron berjalan walau aplikasi ditutup (30 cron aktif, 0 untuk pipa WA); TIDAK ADA proses yang terus memantau antar-cek (polling, bukan daemon); systemd tamu adalah jalur terdokumentasi dengan peringatan (jangan anggap lingering berfungsi; pemulihan pasca-replacement wajib dibuktikan lewat uji); tidak ada dokumen soal sleep/hibernate/idle VM; saat ini tidak ada poller yang berjalan; berkas home/workspace persisten antar-percakapan dan melewati restart; konektor di penyimpanan terkelola; .env 600 ada. Pola yang didokumentasikan + terbukti: pekerja cron-driven (polling), bukan daemon.",
+    "syarat": [
+      "Deploy frontend ke Pages apa adanya (opsional: self-host font agar 100% tanpa pihak ketiga; admin login ulang + isi ulang override di origin Pages karena localStorage per-origin).",
+      "Backend dibangun sebagai pekerja cron-driven (interval 5-15 menit): cek getUpdates Telegram + proses antrean + langkah pipeline jatuh tempo; latensi = interval cron.",
+      "Tombol manual Jalankan Cerita Sekarang: tabel run_requests + rpc_request_run + konsumen cron + publikasi Realtime.",
+      "Pembuktian guard RPC live via inspeksi definisi baca-saja (Dashboard/SQL).",
+      "Tambah growth_memory ke publikasi Realtime bila kesegaran lintas-browser diperlukan.",
+      "Terima latensi Human Gate setara interval cron; respons mendekati seketika tidak dipenuhi mekanisme terdokumentasi.",
+      "Panel Health: status simulasi layanan non-Supabase di mode live perlu dilabeli lebih jelas (opsional).",
+      "Catat: token sesi Admin di localStorage plaintext (bukan risiko baru dari pemindahan)."
+    ],
+    "butir_tertunda": [
+      "Keputusan user atas vonis + syarat",
+      "Gelombang 3B tetap ditahan",
+      "§9.2 RPC pencatatan QA tetap terbuka"
+    ]
+  }
+}

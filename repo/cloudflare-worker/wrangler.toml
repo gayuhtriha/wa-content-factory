@@ -1,0 +1,15 @@
+name = "wa-content-factory-edge"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Cron Tunggal Hemat Kuota Akun (Hanya memakai 1 dari batas 5 slot Cron Free Tier):
+# Menyala tiap 5 menit (:00, :05, ..., :55) dan dirutekan berdasarkan jam WIB (UTC+7)
+# dari event.scheduledTime di dalam src/index.js:
+# - Tepat 06:00 WIB (23:00 UTC) -> production-once (produksi cerita harian)
+# - Tepat 23:00 WIB (16:00 UTC) -> ops-check (Ops Guardian & Growth Brain)
+# - 286 titik 5-menit lainnya   -> cek ringan PostgREST (<30 ms, Rp 0); HANYA
+#                                  memicu GitHub Actions bila ada antrean aktif
+[triggers]
+crons = [
+  "*/5 * * * *"
+]

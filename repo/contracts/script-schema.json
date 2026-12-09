@@ -1,0 +1,573 @@
+{
+  "$defs": {
+    "message": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "sender",
+              "content",
+              "timestamp"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "image"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "sender",
+              "image_id",
+              "image_brief_id",
+              "timestamp"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "deleted"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "content": {
+                "anyOf": [
+                  {
+                    "const": "Pesan ini telah dihapus"
+                  },
+                  {
+                    "const": ""
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Kontrak A-05: content pesan deleted TIDAK PERNAH berisi isi asli pesan yang dihapus — hanya teks standar atau kosong. Renderer menampilkan teks standar apa pun isi field ini."
+              }
+            },
+            "required": [
+              "sender",
+              "timestamp"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "missed_call"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "read_status"
+              ]
+            },
+            "required": [
+              "sender",
+              "call_type",
+              "label",
+              "timestamp"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "voice_note"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "sender",
+              "timestamp",
+              "duration_seconds"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "date_divider"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "date_label"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "call_type": {
+          "enum": [
+            "voice",
+            "video"
+          ],
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "date_label": {
+          "description": "Label pemisah tanggal, khusus type=date_divider. Contoh: 'Jumat, 12 Desember 2026' atau 'Hari ini'.",
+          "type": "string"
+        },
+        "duration_seconds": {
+          "description": "Durasi voice note dalam detik, khusus type=voice_note.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "id": {
+          "description": "ID pesan unik di dalam cerita, dirujuk oleh reply_to.target_id. Contoh: m1.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "image_brief_id": {
+          "description": "Deskripsi ADEGAN saja untuk Visual_Evidence_Agent, khusus type=image (konvensi D-03): tulis adegan, sudut kamera, dan detail detektifnya — TANPA rangkaian kata kunci wajib prompt. Penyusunan prompt final + pemeriksaan kata terlarang adalah milik tunggal Visual Evidence.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "image_id": {
+          "description": "ID foto bukti, khusus type=image. Contoh: IMG_KAS001_01.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "description": "Label tampilan, mis. 'Panggilan suara tak terjawab' untuk missed_call.",
+          "type": "string"
+        },
+        "read_status": {
+          "description": "Centang pada pesan keluar: read = centang biru, delivered = centang abu, sent = centang satu.",
+          "enum": [
+            "read",
+            "delivered",
+            "sent"
+          ],
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "preview_sender": {
+                  "type": "string"
+                },
+                "preview_text": {
+                  "type": "string"
+                },
+                "target_id": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target_id",
+                "preview_sender",
+                "preview_text"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "sender": {
+          "enum": [
+            "me",
+            "them"
+          ],
+          "type": "string"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/time_hhmm"
+        },
+        "type": {
+          "description": "Tipe pesan yang didukung renderer.",
+          "enum": [
+            "text",
+            "image",
+            "deleted",
+            "missed_call",
+            "voice_note",
+            "date_divider"
+          ],
+          "type": "string"
+        },
+        "waveform": {
+          "description": "Amplitudo waveform voice note (opsional; renderer membuat default bila absen).",
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "type": "object"
+    },
+    "slide": {
+      "additionalProperties": false,
+      "properties": {
+        "contains_reveal": {
+          "default": false,
+          "description": "Penanda beat: slide ini memuat reveal/payoff part (fakta baru yang mengubah makna slide-slide sebelumnya). WAJIB true pada slide inti terakhir setiap part — titik potong part selalu di turn/reveal, bukan di kuota (riset 2026-12-02). Ditegakkan script_lint.",
+          "type": "boolean"
+        },
+        "ig_extension": {
+          "default": false,
+          "description": "Slide ekstensi khusus Instagram: termasuk dalam potongan IG (target 11-12 slide) tetapi TIDAK diterbitkan ke TikTok. Dipakai untuk memperdalam eskalasi pada potongan IG tanpa mengubah titik potong TikTok (rentang inti 8-12). Slide ekstensi tidak boleh menjadi slide terakhir part dan tidak menggantikan contains_reveal di slide inti terakhir (riset 2026-12-02).",
+          "type": "boolean"
+        },
+        "messages": {
+          "description": "4-7 bubble per slide (aturan Chat Writer/Quality Gate); date_divider tidak dihitung sebagai bubble.",
+          "items": {
+            "$ref": "#/$defs/message"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "overlay_text": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Banner overlay: hook <= 12 kata di slide 1, CTA seri di slide terakhir.",
+              "properties": {
+                "position": {
+                  "enum": [
+                    "top_banner",
+                    "bottom_banner"
+                  ],
+                  "type": "string"
+                },
+                "text": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "position",
+                "text"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "slide_number": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "status_bar": {
+          "additionalProperties": false,
+          "properties": {
+            "battery_percent": {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "network": {
+              "examples": [
+                "4G",
+                "5G",
+                "WiFi"
+              ],
+              "minLength": 1,
+              "type": "string"
+            },
+            "signal_bars": {
+              "maximum": 4,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "time": {
+              "$ref": "#/$defs/time_hhmm"
+            }
+          },
+          "required": [
+            "time",
+            "battery_percent",
+            "signal_bars",
+            "network"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "slide_number",
+        "status_bar",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "time_hhmm": {
+      "description": "Jam 24 jam format HH:MM. Konsistensi: status_bar.time harus sama atau 1-2 menit lebih maju dari bubble terakhir di slide yang sama, tidak boleh mundur antar-slide (diperiksa Quality Gate, bukan schema).",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "type": "string"
+    }
+  },
+  "$id": "https://wa-content-factory.local/contracts/script-schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Kontrak pertukaran data antara Chat_Writer_Agent, Quality_Gate_Agent, Visual_Evidence_Agent, dan Renderer. Satu dokumen = satu part dari satu cerita.",
+  "properties": {
+    "conversation_history": {
+      "additionalProperties": false,
+      "description": "Riwayat percakapan SEBELUM adegan utama (hari sebelumnya / jam lebih awal), membuktikan hubungan kedua karakter sudah berjalan — bukan chat pertama kali. Wajib ada (3-5 bubble mundane) bila story_meta.conversation_type = 'established' atau field itu absen — ditegakkan schema (allOf di level akar), script_lint, dan Quality Gate. Renderer menampilkannya di bagian atas slide 1, di atas pemisah tanggal adegan utama. Format pesan sama persis dengan slides[].messages.",
+      "properties": {
+        "date_label": {
+          "description": "Label pemisah tanggal riwayat, mis. 'Kemarin' atau 'Senin, 8 Desember 2026'.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/message"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "date_label",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "device_config": {
+      "additionalProperties": false,
+      "properties": {
+        "contact_name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "contact_status": {
+          "examples": [
+            "online",
+            "terakhir dilihat hari ini pukul 21:03"
+          ],
+          "minLength": 1,
+          "type": "string"
+        },
+        "os": {
+          "enum": [
+            "android",
+            "ios"
+          ],
+          "type": "string"
+        },
+        "theme": {
+          "enum": [
+            "dark",
+            "light"
+          ],
+          "type": "string"
+        },
+        "wallpaper_style": {
+          "examples": [
+            "default_dark_doodle",
+            "default_light_doodle"
+          ],
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "theme",
+        "contact_name",
+        "contact_status",
+        "wallpaper_style"
+      ],
+      "type": "object"
+    },
+    "slides": {
+      "description": "Satu part = slide inti TikTok 8-12 (default 9-10, plafon 13; finale 14-15) ditambah slide ekstensi IG (ig_extension) hingga potongan IG 10-14 (default 11-12) — aturan Chat Writer hasil riset 2026-12-02; rentang & titik potong ditegakkan script_lint, schema hanya memberi ruang (maks 20 = plafon IG finale/fandom).",
+      "items": {
+        "$ref": "#/$defs/slide"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "type": "array"
+    },
+    "story_meta": {
+      "additionalProperties": false,
+      "properties": {
+        "caption_sosmed": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "conversation_type": {
+          "default": "established",
+          "description": "Jenis hubungan percakapan. 'established' (default) = lanjutan hubungan yang sudah berjalan; WAJIB disertai conversation_history di level akar (ditegakkan schema). 'first_contact' = chat pertama kali; hanya boleh bila logika cerita menuntutnya dan WAJIB mengisi first_contact_reason.",
+          "enum": [
+            "established",
+            "first_contact"
+          ],
+          "type": "string"
+        },
+        "first_comment": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "first_contact_reason": {
+          "description": "Alasan eksplisit kenapa cerita ini logis sebagai chat pertama kali (mis. istri sah pertama kali menghubungi nomor selingkuhan, nomor baru, orang asing). WAJIB terisi bila conversation_type = 'first_contact' — ditegakkan oleh allOf if/then di story_meta.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "has_next_part": {
+          "type": "boolean"
+        },
+        "legacy_fixture": {
+          "default": false,
+          "description": "Penanda fixture lama yang dibekukan sebelum aturan rentang slide riset 2026-12-02 (mis. versi awal KAS-001): script_lint menurunkan pelanggaran rentang jumlah slide menjadi PERINGATAN untuk script ini. Bukan untuk produksi baru.",
+          "type": "boolean"
+        },
+        "niche": {
+          "enum": [
+            "mistis_pov",
+            "drama_detektif"
+          ],
+          "type": "string"
+        },
+        "part_number": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "story_id": {
+          "description": "Kode cerita, sama dengan stories.story_code. Contoh: KAS-001.",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "type": "string"
+        },
+        "title_internal": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "story_id",
+        "niche",
+        "part_number",
+        "has_next_part",
+        "title_internal",
+        "caption_sosmed",
+        "first_comment"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "conversation_type": {
+                "const": "first_contact"
+              }
+            },
+            "required": [
+              "conversation_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "first_contact_reason"
+            ]
+          }
+        }
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "story_meta",
+    "device_config",
+    "slides"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "story_meta": {
+            "anyOf": [
+              {
+                "not": {
+                  "required": [
+                    "conversation_type"
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "conversation_type": {
+                    "const": "established"
+                  }
+                },
+                "required": [
+                  "conversation_type"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "story_meta"
+        ]
+      },
+      "then": {
+        "required": [
+          "conversation_history"
+        ]
+      }
+    }
+  ],
+  "title": "WA Content Factory — Script JSON",
+  "type": "object"
+}

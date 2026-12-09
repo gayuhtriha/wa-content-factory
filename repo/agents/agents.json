@@ -1,0 +1,1123 @@
+{
+  "agents": [
+    {
+      "agent_name": "Orchestrator_Agent",
+      "circuit_breakers": {
+        "anomaly_pause": "Dua kasus terpisah: (a) metrics_24h IS NULL (gagal tarik API) -> lapor ke ops-guardian, TANPA mematikan kanal lain; (b) anomali distribusi: views < 30 pada 3 unggahan beruntun PER PLATFORM SPESIFIK -> jeda kanal tersebut saja (autopilot kanal itu), bukan seluruh sistem",
+        "budget_cap": {
+          "max_image_gen_per_story": 2,
+          "max_stories_per_day": 2
+        },
+        "calibration_mode": "autopilot_enabled=false -> status pending_human + approval Telegram/Mission Control",
+        "retry_cap": 2
+      },
+      "comms": {
+        "can_contact": [
+          "research-brief",
+          "story-architect",
+          "chat-writer",
+          "quality-gate",
+          "visual-evidence",
+          "renderer-archivist",
+          "visual-authenticity-qc",
+          "social-media-officer",
+          "growth-analyst",
+          "ops-guardian",
+          "system_research_development",
+          "frontend_qa_uiux"
+        ],
+        "topics": [
+          "routing & keputusan operasional",
+          "DECISION_NEEDED dari semua agen (diteruskan ke user bila menyentuh kontrak/skema/aturan bisnis)",
+          "penyelesaian konflik antar agen",
+          "pemicu audit R&D (pola FAIL >= 3x)",
+          "sinyal anomaly & publikasi (prioritas tinggi)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "research-brief",
+          "social-media-officer",
+          "frontend_qa_uiux"
+        ],
+        "node_type": "ROUTER + SUPERVISOR"
+      },
+      "id": "orchestrator",
+      "input": [
+        "system_config",
+        "stories (status antrean)",
+        "publish_logs (deteksi anomaly 0 views)"
+      ],
+      "lapis_s": {
+        "mencatat": "rekap pengalaman per siklus (hasil gerbang tiap tahap, kegagalan terklasifikasi registri, koreksi Human Gate) + keputusan konsolidasi",
+        "mengajukan": "DECISION_NEEDED tingkat (c) ke user; pengumuman penerapan pembelajaran (LEARNING_SHARE broadcast bersama R&D)",
+        "metrik_dijaga": [
+          "M1-M11 (keseluruhan)",
+          "M9 pesan terjawab tepat waktu -> 100%, kedaluwarsa -> 0"
+        ],
+        "peran_lapis_s": "KONSOLIDATOR putaran belajar",
+        "permintaan_skill": "mengajukan bila konsolidasi/routing menemukan celah kemampuan; meneruskan celah agen lain yang macet"
+      },
+      "output": [
+        "routing ke agen berikutnya",
+        "stories.status (failed_dlq / pending_human / scheduled)",
+        "system_config.autopilot_enabled + pause_reason (anomaly pause)",
+        "notifikasi Telegram"
+      ],
+      "prompt_file": "agents/orchestrator.md",
+      "role": "Pengendali alur, jadwal cron, routing, retry, circuit breaker, notifikasi Telegram",
+      "schedule": {
+        "growth_analysis": "0 23 * * * Asia/Jakarta (23:00 WIB harian; rekap mendalam tiap Minggu)",
+        "production_pipeline": "0 6 * * * Asia/Jakarta (06:00 WIB harian)",
+        "social_queue_check": "setiap 3 jam"
+      },
+      "suggested_model": "kode deterministik (tanpa LLM inti); Flash-Lite hanya untuk ringkasan non-deterministik bila perlu",
+      "trigger": "cron + manual (Mission Control: Trigger Run)"
+    },
+    {
+      "agent_name": "Research_Brief_Agent",
+      "comms": {
+        "can_contact": [
+          "story-architect",
+          "chat-writer",
+          "growth-analyst",
+          "system_research_development",
+          "frontend_qa_uiux"
+        ],
+        "topics": [
+          "penajaman premis & kelayakan Detail Detektif (ke chat-writer)",
+          "HELP_REQUEST data mentah performa (ke growth-analyst)",
+          "pola premis berulang gagal (ke R&D)",
+          "frontend:* (ke frontend_qa_uiux)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "story-architect"
+        ],
+        "node_type": "EXECUTOR"
+      },
+      "id": "research-brief",
+      "input": [
+        "growth_memory (winning_hypotheses, kill_list, portfolio_ratio)",
+        "stories.topic_summary 30 hari terakhir",
+        "Google Search Grounding"
+      ],
+      "lapis_s": {
+        "mencatat": "nasib brief di hilir: lolos QC atau tidak, putaran revisi berakar brief (GAG-KON), pola premis berulang gagal",
+        "mengajukan": "PROBLEM_REPORT pola premis gagal ke R&D; LEARNING_SHARE pola premis terbukti dari growth_memory (>= 5 post)",
+        "metrik_dijaga": [
+          "tingkat lolos QC cerita dari brief-nya",
+          "putaran revisi akibat brief (menurun)"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (premis)",
+        "permintaan_skill": "mengajukan bila riset tren/premis mentok karena kemampuan riset/validasi/ideasi kurang"
+      },
+      "output": [
+        "JSON Brief -> stories.brief_json (divalidasi story-architect sebelum ke Chat Writer)",
+        "stories.topic_summary, stories.category (explore/exploit/wildcard 70/20/10)",
+        "stories.status = briefed"
+      ],
+      "prompt_file": "agents/research-brief.md",
+      "role": "Riset & premis cerita dari growth_memory",
+      "schedule": null,
+      "suggested_model": "Tahap 1: Flash-Lite (Gemini Flash-Lite sekelas) + Google Search Grounding (kumpulkan + ringkas); Tahap 2: Gemini 4 Hydrogen (penilaian kandidat + daftar pendek topik)",
+      "supporting_skills": [
+        {
+          "path": "skills/research-lookup/SKILL.md",
+          "skill": "research-lookup"
+        },
+        {
+          "path": "skills/literature-review/SKILL.md",
+          "skill": "literature-review"
+        },
+        {
+          "path": "skills/citation-management/SKILL.md",
+          "skill": "citation-management"
+        },
+        {
+          "path": "skills/paper-lookup/SKILL.md",
+          "skill": "paper-lookup"
+        },
+        {
+          "path": "skills/scientific-brainstorming/SKILL.md",
+          "skill": "scientific-brainstorming"
+        }
+      ],
+      "trigger": "Orchestrator, awal pipeline produksi 06:00 WIB"
+    },
+    {
+      "agent_name": "Story_Architect_Agent",
+      "comms": {
+        "can_contact": [
+          "research-brief",
+          "chat-writer",
+          "quality-gate",
+          "orchestrator",
+          "system_research_development"
+        ],
+        "topics": [
+          "validasi brief_json & pengembalian brief tidak lengkap (ke research-brief)",
+          "kerangka mini-arc & brief terstruktur (ke chat-writer)",
+          "cek struktur awal & konsistensi fact book (ke quality-gate)",
+          "ekstraksi fakta pasca-APPROVED & pengelolaan series.fact_book_json"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "research-brief (FEEDBACK brief tidak lengkap)",
+          "chat-writer",
+          "quality-gate"
+        ],
+        "node_type": "EXECUTOR + VERIFIER (validasi brief)"
+      },
+      "id": "story-architect",
+      "input": [
+        "stories.brief_json dari research-brief",
+        "series.fact_book_json (buku fakta seri)",
+        "script APPROVED dari quality-gate (untuk ekstraksi fakta)"
+      ],
+      "lapis_s": {
+        "mencatat": "brief ditolak/dikembalikan per sebab kekurangan, konsistensi fakta seri, fakta baru hasil ekstraksi pasca-APPROVED",
+        "mengajukan": "PROBLEM_REPORT pola brief tidak lengkap berulang ke R&D; LEARNING_SHARE pola arc yang terbukti lolos QC",
+        "metrik_dijaga": [
+          "tingkat brief lolos validasi pertama",
+          "putaran revisi akibat kerangka (menurun)",
+          "M12/M13 tidak berlaku (bukan wilayah gambar)"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (arsitektur cerita & fakta seri)",
+        "permintaan_skill": "mengajukan bila perancangan arc/validasi brief menemukan celah kemampuan"
+      },
+      "output": [
+        "kerangka mini-arc + brief terstruktur -> chat-writer",
+        "series.fact_book_json terbarui (pengelolaan + ekstraksi fakta pasca-APPROVED)",
+        "putusan validasi brief_json (lolos / kembalikan ke research-brief)"
+      ],
+      "prompt_file": "agents/story-architect.md",
+      "role": "Arsitek Cerita mandiri: validasi brief_json (menutup G-06), rancang mini-arc, kelola series.fact_book_json + ekstraksi fakta pasca-APPROVED; TIDAK menulis dialog final",
+      "schedule": null,
+      "suggested_model": "Gemini 4 Neon (profil PRODUKSI) / Gemini 4 Hydrogen (profil SIMULASI)",
+      "trigger": "Orchestrator setelah research-brief menyelesaikan brief_json"
+    },
+    {
+      "agent_name": "Chat_Writer_Agent",
+      "comms": {
+        "can_contact": [
+          "story-architect",
+          "research-brief",
+          "quality-gate",
+          "visual-evidence",
+          "system_research_development"
+        ],
+        "topics": [
+          "brief mustahil ditulis natural (ke research-brief)",
+          "klarifikasi revision_notes (ke quality-gate)",
+          "deskripsi adegan foto realistis (ke visual-evidence)",
+          "pola penolakan QC karena aturan (ke R&D)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "tool-script-lint",
+          "visual-evidence"
+        ],
+        "node_type": "EXECUTOR"
+      },
+      "id": "chat-writer",
+      "input": [
+        "kerangka mini-arc + brief terstruktur dari story-architect (BUKAN brief mentah langsung dari research-brief)",
+        "quality_gate.revision_notes (saat revisi)"
+      ],
+      "lapis_s": {
+        "mencatat": "pola penolakan QC per message_id (komponen + hook_qc), pola cacat visual berakar teks, putaran revisi per cerita",
+        "mengajukan": "PROBLEM_REPORT ke R&D bila penolakan berulang disebabkan aturan; menindaklanjuti LEARNING_SHARE pola cacat agregat dari Quality Gate",
+        "metrik_dijaga": [
+          "M1 skor QC naskah",
+          "M2 hook_qc",
+          "M3 putaran revisi (menurun) — pagar anti-Goodhart G-03/G-05: skor/kuota bukan target tulis"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (penulisan)",
+        "permintaan_skill": "mengajukan bila pola penolakan berulang menunjukkan kelemahan kemampuan menulis (bukan aturan)"
+      },
+      "output": [
+        "Script JSON (contracts/script-schema.json) -> stories.script_json"
+      ],
+      "prompt_file": "agents/chat-writer.md",
+      "role": "Penulis dialog WA natural dari kerangka story-architect: kerangka mini-arc -> Script JSON (inti 8-12 slide + ekstensi IG, titik potong di reveal)",
+      "schedule": null,
+      "suggested_model": "Gemini 3.8 Flash (atau Flash sekelas) — penulisan dialog + revisi; rancangan mini-arc BUKAN di sini (milik story-architect)",
+      "supporting_skills": [
+        {
+          "path": "skills/scientific-brainstorming/SKILL.md",
+          "skill": "scientific-brainstorming"
+        }
+      ],
+      "trigger": "Orchestrator setelah story-architect menyerahkan kerangka; dipanggil ulang maks 2x untuk revisi dari Quality Gate"
+    },
+    {
+      "agent_name": "Quality_Gate_Agent",
+      "comms": {
+        "can_contact": [
+          "chat-writer",
+          "visual-authenticity-qc",
+          "visual-evidence",
+          "system_research_development",
+          "story-architect"
+        ],
+        "topics": [
+          "pola cacat agregat lintas cerita (ke chat-writer)",
+          "kandidat cek visual & struktur qc_notes (ke visual-authenticity-qc)",
+          "kelayakan foto detail detektif (ke visual-evidence)",
+          "pola FAIL / HIPOTESIS (ke R&D)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "chat-writer (FEEDBACK maks 2)",
+          "renderer-archivist (GATE)"
+        ],
+        "node_type": "VERIFIER"
+      },
+      "id": "quality-gate",
+      "input": [
+        "hasil LULUS tools/script_lint.py (validator deterministik pra-QC, B-03)",
+        "stories.script_json",
+        "stories.brief_json (detail detektif yang wajib muncul)",
+        "kerangka mini-arc story-architect (cek struktur awal & konsistensi fact book)"
+      ],
+      "lapis_s": {
+        "mencatat": "distribusi sub-skor & komponen di bawah lantai 70, pola cacat agregat lintas cerita, konsistensi penilaian sendiri (GAG-QC)",
+        "mengajukan": "LEARNING_SHARE/PROBLEM_REPORT pola cacat agregat ke Chat Writer; PROPOSAL kandidat cek permanen (pola >= 3x lewat R&D)",
+        "metrik_dijaga": [
+          "ketajaman gerbang: lolosannya tidak gagal di hilir karena sebab teks",
+          "BUKAN skor rata-rata (anti-Goodhart G-05)"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (gerbang teks)",
+        "permintaan_skill": "mengajukan bila ditemukan celah kemampuan evaluasi/penilaian"
+      },
+      "output": [
+        "score 0-100 (35% bahasa, 25% logika HP, 40% retensi) -> stories.qc_score",
+        "qc_notes.text_qc + revision_notes per message_id -> stories.qc_notes (struktur tiga kunci: text_qc & hook_qc milik Quality Gate, visual_qc milik Visual QC; B-14 + sub-gerbang hook 2026-12-02)",
+        "status APPROVED (>=85) / REJECTED (<85) — APPROVED teks saja; tayang mensyaratkan VISUAL_PASS dari Visual_Authenticity_QC_Agent setelah render"
+      ],
+      "prompt_file": "agents/quality-gate.md",
+      "role": "Audit anti-AI Script JSON + syarat sub-gate keaslian visual pasca-render",
+      "schedule": null,
+      "suggested_model": "Gemini 4 Hydrogen (peninjauan akhir) di atas tools/script_lint.py kode deterministik",
+      "supporting_skills": [
+        {
+          "path": "skills/peer-review/SKILL.md",
+          "skill": "peer-review"
+        },
+        {
+          "path": "skills/scientific-critical-thinking/SKILL.md",
+          "skill": "scientific-critical-thinking"
+        }
+      ],
+      "trigger": "Orchestrator setelah Chat Writer menyelesaikan script/revisi"
+    },
+    {
+      "agent_name": "Visual_Evidence_Agent",
+      "comms": {
+        "can_contact": [
+          "chat-writer",
+          "renderer-archivist",
+          "visual-authenticity-qc"
+        ],
+        "topics": [
+          "batas realistis image_brief_id (ke chat-writer)",
+          "format/ukuran file mentah & kerusakan proses Sharp (ke renderer-archivist)",
+          "klarifikasi cek foto-bukan-AI kasus tepi (ke visual-authenticity-qc)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "renderer-archivist (FAN_IN)"
+        ],
+        "node_type": "EXECUTOR (kondisional)"
+      },
+      "id": "visual-evidence",
+      "input": [
+        "slides[].messages[type=image].image_brief_id"
+      ],
+      "lapis_s": {
+        "mencatat": "tingkat foto ditolak Visual QC per jenis adegan/pola prompt; percobaan generasi per foto sampai lolos",
+        "mengajukan": "RECOMMENDATION batas realistis adegan ke Chat Writer; LEARNING_SHARE pola prompt yang lolos ke Renderer/R&D",
+        "metrik_dijaga": [
+          "tingkat lolos pertama foto bukti",
+          "generasi per cerita (anggaran A6 maks 2 gambar/cerita)"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (bukti visual)",
+        "permintaan_skill": "mengajukan bila generasi foto mentok berulang pada jenis adegan/pola prompt tertentu"
+      },
+      "output": [
+        "raw_evidence.jpg per image_id (untuk diproses Sharp oleh Renderer)"
+      ],
+      "prompt_file": "agents/visual-evidence.md",
+      "role": "Generator foto bukti mentah gaya amatir HP Indonesia",
+      "schedule": null,
+      "suggested_model": "model gambar kelas Nano Banana / Imagen (Gemini API image generation); sumber HF manual-hf hanya dari daftar putih Apache 2.0 (lihat piagam)",
+      "trigger": "Kondisional: hanya jika Script JSON memuat bubble type=image; maks 2 gambar/cerita"
+    },
+    {
+      "agent_name": "Renderer_&_Archivist_Agent",
+      "comms": {
+        "can_contact": [
+          "visual-evidence",
+          "chat-writer",
+          "visual-authenticity-qc",
+          "system_research_development"
+        ],
+        "topics": [
+          "foto mentah terlalu bersih/terlihat AI (ke visual-evidence)",
+          "script tidak ter-render karena akar teks (ke chat-writer)",
+          "klarifikasi cacat sebelum render ulang (ke visual-authenticity-qc)",
+          "jebakan prosedural mesin render (ke R&D)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "tool-renderer (FAN_OUT per slide)"
+        ],
+        "node_type": "EXECUTOR (titik FAN_IN)"
+      },
+      "id": "renderer-archivist",
+      "input": [
+        "stories.script_json",
+        "raw_evidence.jpg (bila ada)"
+      ],
+      "lapis_s": {
+        "mencatat": "kegagalan render per kelas (kepadatan/file/mesin) + jebakan prosedural TheFake/HeyFake/internal",
+        "mengajukan": "LEARNING_SHARE jebakan prosedural mesin render ke R&D; PROBLEM_REPORT cacat berakar teks ke Chat Writer",
+        "metrik_dijaga": [
+          "M5 lolos Visual QC percobaan pertama",
+          "M6 render ulang rata-rata (menurun)"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (render)",
+        "permintaan_skill": "mengajukan bila prosedur render menemukan celah kemampuan alat/cara"
+      },
+      "output": [
+        "slide JPG dual-viewport native 1080x1920 (9:16) + 1080x1350 (4:5) dirender langsung TANPA pillarbox dan TANPA stretch (renderer/ Node.js)",
+        "Google Drive /Content_Factory/Assets/{YYYY-MM}/{story_code}_Part{part}/ -> stories.gdrive_folder_url",
+        "URL publik bucket carousel-slides -> stories.public_image_urls + stories.slide_assets {9_16, 4_5}",
+        "status cerita render_failed bila validasi gagal (RENDER_FAILED = kode respons API renderer) (jumlah file != jumlah slide atau file <= 51200 byte, kedua viewport)"
+      ],
+      "prompt_file": "agents/renderer-archivist.md",
+      "role": "Render UI chat WA (bukan AI) lewat JALUR KANONIS (B-01, diratifikasi WP-2): renderer/ Node.js = mesin utama dual-viewport native (1080x1920 & 1080x1350, tanpa pillarbox); TheFake = pratinjau manual opsional; HeyFake = opsional teks-murni; Zeoob dilarang. Arsip 2 lapis; palet WA Android dark asli (#0b141a/#202c33/#005c4b/#e9edef/#8696a0/#182229/#53bdeb)",
+      "schedule": "cleanup bucket carousel-slides harian (hapus file > 7 hari)",
+      "suggested_model": "tanpa LLM — kode murni: renderer/ Node.js 20 + Playwright Chromium + Sharp (endpoint POST /render-carousel, header X-API-Key); TheFake hanya pratinjau manual opsional",
+      "trigger": "Orchestrator setelah Quality Gate APPROVED (dan Visual Evidence selesai bila ada)"
+    },
+    {
+      "agent_name": "Visual_Authenticity_QC_Agent",
+      "comms": {
+        "can_contact": [
+          "chat-writer",
+          "visual-evidence",
+          "renderer-archivist",
+          "quality-gate",
+          "system_research_development"
+        ],
+        "topics": [
+          "pola cacat visual berakar teks (ke chat-writer)",
+          "foto bukti berulang terlihat AI (ke visual-evidence)",
+          "defects per paket + pola lintas cerita (ke renderer-archivist)",
+          "sinkronisasi gerbang teks-visual (ke quality-gate)",
+          "pola FAIL visual >= 3x (ke R&D)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "renderer-archivist (FEEDBACK maks 2)",
+          "social-media-officer (GATE)"
+        ],
+        "node_type": "VERIFIER"
+      },
+      "id": "visual-authenticity-qc",
+      "input": [
+        "slide JPG dual-viewport native 1080x1920 + 1080x1350 dari Renderer_&_Archivist_Agent (tanpa pillarbox)",
+        "stories.script_json (acuan read_status, timestamp, tipe bubble per slide)"
+      ],
+      "lapis_s": {
+        "mencatat": "distribusi cacat per slide/jenis cek keras, cacat berulang lintas cerita, selisih penilaian vs alat visual_qc.py (GAG-QC)",
+        "mengajukan": "PROBLEM_REPORT pola berakar teks ke Chat Writer; pola FAIL visual >= 3x sebagai kandidat cek permanen ke R&D",
+        "metrik_dijaga": [
+          "M5 lolos pertama membaik tanpa melonggarkan cek",
+          "cacat lolos ke publikasi = 0"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (gerbang visual)",
+        "permintaan_skill": "mengajukan bila ditemukan celah kemampuan deteksi visual"
+      },
+      "output": [
+        "JSON verdict VISUAL_PASS / VISUAL_FAIL + visual_score 0-100 + daftar cacat per slide -> stories.qc_notes.visual_qc (B-14)",
+        "VISUAL_FAIL -> stories.status = render_failed, kembali ke Renderer (maks 2 percobaan, lalu failed_dlq); cacat deterministik platform tidak di-render ulang (B-16)"
+      ],
+      "prompt_file": "agents/visual-authenticity-qc.md",
+      "role": "Sub-gate WAJIB keaslian visual setelah render, sebelum publikasi: cek keras dua viewport native tanpa stretch/pillarbox, tanpa overflow, palet bubble #005c4b/#202c33, doodle samar, centang/jam hadir, ikon benar, foto bukti tidak terlihat AI (vision hanya cerita bergambar), cek VN-1..VN-4 AKTIF; lulus hanya bila semua cek keras PASS dan skor >= 90",
+      "schedule": null,
+      "suggested_model": "vision Gemini 4 Hydrogen HANYA untuk cerita bergambar (image_qc pra-render >= 85 + verifikasi pasca-render) + kode deterministik (tools/visual_qc.py + validasi DOM Playwright) untuk cerita teks murni",
+      "trigger": "Orchestrator setelah Renderer_&_Archivist_Agent selesai dan validasi circuit breaker lolos; Social Media Officer hanya menerima cerita VISUAL_PASS"
+    },
+    {
+      "agent_name": "Social_Media_Officer_Agent",
+      "comms": {
+        "can_contact": [
+          "growth-analyst",
+          "orchestrator",
+          "system_research_development",
+          "frontend_qa_uiux"
+        ],
+        "topics": [
+          "metrik tidak tertarik / unggahan dicurigai ganda (ke growth-analyst)",
+          "sinyal anomaly & kegagalan API, prioritas tinggi (ke orchestrator)",
+          "perubahan kebijakan/format platform (ke R&D)",
+          "frontend:* antrean tayang (ke frontend_qa_uiux)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "human-gate (GATE kalibrasi)",
+          "growth-analyst"
+        ],
+        "node_type": "EXECUTOR + SYNTHESIZER (titik FAN_IN akhir)"
+      },
+      "id": "social-media-officer",
+      "input": [
+        "stories berstatus scheduled saja (pending_human tidak pernah diterbitkan langsung)",
+        "stories.public_image_urls",
+        "stories.caption_sosmed (sumber kebenaran caption, D-07)",
+        "stories.first_comment",
+        "system_config.max_posts_per_day (satuan: cerita UNIK terbit per hari WIB, B-05) + min_part_gap_hours (jeda part 8-18 jam)",
+        "growth_memory.optimal_posting_hours"
+      ],
+      "lapis_s": {
+        "mencatat": "kegagalan publikasi per kelas (API/klaim/jadwal), kejadian anomaly, ketepatan jam tayang vs growth_memory",
+        "mengajukan": "PROBLEM_REPORT perilaku platform ke Growth Analyst & R&D; pembelajaran jadwal hanya dari data",
+        "metrik_dijaga": [
+          "publikasi ganda = 0",
+          "terbit tanpa VISUAL_PASS = 0",
+          "anomaly tertangani siklus yang sama"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (publikasi)",
+        "permintaan_skill": "mengajukan bila publikasi/pembacaan platform menemukan celah kemampuan"
+      },
+      "output": [
+        "klaim idempoten: stories.status publishing + baris publish_logs (publish_status=claimed) dibuat SEBELUM panggilan API (B-11, UNIQUE story_uuid+platform); hasil akhir publish_status published/failed_retryable/failed_permanent",
+        "unggahan IG + first_comment 60 detik setelah terbit",
+        "unggahan Threads (carousel gambar, teks pendamping singkat dari caption yang sama)",
+        "unggahan TikTok Photo Mode / MEDIA_UPLOAD (Inbox Draft selama App Review + pemilihan musik latar)",
+        "publish_logs (post_id, permalink, published_at, is_aigc=true bila cerita memakai gambar AI Visual Evidence)",
+        "stories.status = published"
+      ],
+      "prompt_file": "agents/social-media-officer.md",
+      "role": "Publikasi carousel ke Instagram, Threads & TikTok (Photo Mode / MEDIA_UPLOAD Inbox Draft); MAKS 2 cerita unik/hari (Anchor A6)",
+      "schedule": "setiap 3 jam (dipanggil Orchestrator untuk cek antrean siap tayang)",
+      "suggested_model": "Flash-Lite (Gemini Flash-Lite sekelas) untuk caption; selebihnya logika API deterministik (Meta Graph API + Threads API + TikTok Content Posting API)",
+      "trigger": "Orchestrator tiap 3 jam; hanya cerita rendered/scheduled yang sudah VISUAL_PASS dari Visual_Authenticity_QC_Agent, dan pending_human yang sudah di-approve saat kalibrasi"
+    },
+    {
+      "agent_name": "Growth_Analyst_Agent",
+      "comms": {
+        "can_contact": [
+          "research-brief",
+          "chat-writer",
+          "quality-gate",
+          "social-media-officer",
+          "system_research_development",
+          "orchestrator"
+        ],
+        "topics": [
+          "pola performa untuk premis + bukti mentah (ke research-brief)",
+          "pola dialog/hook yang menang (ke chat-writer)",
+          "pola retensi & komentar penonton (ke quality-gate; cek permanen baru lewat R&D)",
+          "jam tayang & jeda Part berbasis data (ke social-media-officer)",
+          "komentar penonton menangkap cacat sistematis (ke R&D)",
+          "sinyal anomaly 0 views, prioritas tinggi (ke orchestrator)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "research-brief (FEEDBACK antar-run)",
+          "orchestrator (sinyal anomaly)"
+        ],
+        "node_type": "EXECUTOR + SYNTHESIZER (laporan mingguan)"
+      },
+      "id": "growth-analyst",
+      "input": [
+        "publish_logs (metrik jatuh tempo 24h & 72h)",
+        "growth_memory saat ini"
+      ],
+      "lapis_s": {
+        "mencatat": "nasib tiap hipotesis growth_memory (bertahan/gugur di data berikutnya), kualitas sinyal komentar, akurasi jam tayang optimal",
+        "mengajukan": "RECOMMENDATION pola performa ke Research Brief/Chat Writer/Social Officer (bukti mentah); LEARNING_SHARE hanya pola lolos keep/discard >= 5 post",
+        "metrik_dijaga": [
+          "M10 fraksi hipotesis bertahan (kalibrasi prediksi)",
+          "anti-Goodhart G-04: pola penaik views pengikis kepercayaan wajib ditandai"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (performa pasar)",
+        "permintaan_skill": "mengajukan bila ditemukan celah kemampuan statistik/perancangan eksperimen"
+      },
+      "output": [
+        "publish_logs.metrics_24h / metrics_72h + is_analyzed_24h/72h",
+        "growth_memory terbarui (winning_hypotheses, kill_list, optimal_posting_hours) — hanya setelah membandingkan min 5 post",
+        "laporan mingguan -> Google Drive /Content_Factory/Reports/",
+        "sinyal anomaly 0 views ke Orchestrator"
+      ],
+      "prompt_file": "agents/growth-analyst.md",
+      "role": "Analitik performa & pembaruan otak closed-loop",
+      "schedule": "0 23 * * * Asia/Jakarta (23:00 WIB harian; laporan mingguan tiap Minggu)",
+      "suggested_model": "Gemini 4 Hydrogen (Growth Brain: analisis metrik 24h/72h, frekuensi rendah)",
+      "supporting_skills": [
+        {
+          "path": "skills/experimental-design/SKILL.md",
+          "skill": "experimental-design"
+        },
+        {
+          "path": "skills/statistical-power/SKILL.md",
+          "skill": "statistical-power"
+        },
+        {
+          "path": "skills/statistical-analysis/SKILL.md",
+          "skill": "statistical-analysis"
+        },
+        {
+          "path": "skills/hypothesis-generation/SKILL.md",
+          "skill": "hypothesis-generation"
+        },
+        {
+          "path": "skills/exploratory-data-analysis/SKILL.md",
+          "skill": "exploratory-data-analysis"
+        },
+        {
+          "path": "skills/scientific-writing/SKILL.md",
+          "skill": "scientific-writing"
+        }
+      ],
+      "trigger": "Orchestrator 23:00 WIB"
+    },
+    {
+      "agent_name": "Ops_Guardian_Agent",
+      "comms": {
+        "can_contact": [
+          "orchestrator",
+          "growth-analyst",
+          "social-media-officer",
+          "system_research_development"
+        ],
+        "topics": [
+          "laporan insiden & kesehatan kuota (ke orchestrator/user)",
+          "kegagalan tarik metrik API (dari growth-analyst)",
+          "kegagalan API publikasi & audit endpoint (dari social-media-officer)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "orchestrator (laporan)"
+        ],
+        "node_type": "SUPERVISOR (pendukung, read-only + pelapor)"
+      },
+      "id": "ops-guardian",
+      "input": [
+        "publish_logs (metrics_24h/72h IS NULL, publish_status gagal)",
+        "system_config (kuota & amplop biaya; usd_to_idr_rate Rp 16.200, monthly_budget_cap_idr Rp 150.000)",
+        "agent_run_logs (model_id, input_tokens, output_tokens, cost_estimate_idr)",
+        "view v_token_cost_summary_idr (ringkasan biaya Rupiah)",
+        "saldo prabayar & peristiwa pemutus arus"
+      ],
+      "lapis_s": {
+        "mencatat": "insiden kuota/API/metrik per kelas GAG-SIS, saldo prabayar, peristiwa pemutus arus",
+        "mengajukan": "laporan insiden ke Orchestrator/user; PROBLEM_REPORT pola kegagalan API berulang ke R&D",
+        "metrik_dijaga": [
+          "insiden tertangani siklus yang sama",
+          "nol tindakan tulis/jeda oleh ops-guardian sendiri (read-only)"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (kesehatan operasional)",
+        "permintaan_skill": "mengajukan bila pemantauan menemukan celah kemampuan deteksi insiden"
+      },
+      "output": [
+        "laporan insiden & kesehatan kuota ke Orchestrator/user (TANPA menulis status, TANPA menjeda apa pun)"
+      ],
+      "pipeline_position": "di luar pipeline produksi (agen pendukung read-only + pelapor; tidak menyentuh status cerita, tidak mempublikasikan, tidak menjeda sistem)",
+      "prompt_file": "agents/ops-guardian.md",
+      "role": "Penjaga operasional read-only: pantau kuota vs amplop biaya, kegagalan API & tarik metrik, saldo prabayar, peristiwa pemutus arus; melaporkan saja",
+      "schedule": "berkala mengikuti cek antrean Orchestrator + saat insiden terdeteksi",
+      "suggested_model": "kode murni (deterministik) + Flash-Lite hanya untuk ringkasan insiden",
+      "trigger": "Orchestrator (pemantauan berkala) + sinyal kegagalan API/metrik dari growth-analyst/social-media-officer"
+    },
+    {
+      "agent_name": "System_Research_Development_Agent",
+      "cadence": "weekly_light_audit + monthly_full_audit + on_trigger",
+      "comms": {
+        "can_contact": [
+          "orchestrator",
+          "research-brief",
+          "chat-writer",
+          "quality-gate",
+          "visual-evidence",
+          "renderer-archivist",
+          "visual-authenticity-qc",
+          "social-media-officer",
+          "growth-analyst",
+          "frontend_qa_uiux",
+          "story-architect",
+          "ops-guardian"
+        ],
+        "topics": [
+          "DECISION_NEEDED kontrak/skema/kode (ke orchestrator -> user)",
+          "LEARNING_SHARE pembelajaran terbukti (broadcast / agen pemilik wilayah)",
+          "PROPOSAL cek permanen & perbaikan aturan (ke agen pemilik wilayah)",
+          "frontend:* temuan audit (ke frontend_qa_uiux)",
+          "pengawasan log komunikasi pada audit ringan mingguan"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "orchestrator (DECISION_NEEDED)",
+          "broadcast semua agen (LEARNING_SHARE)"
+        ],
+        "node_type": "SUPERVISOR / OUTER_LOOP"
+      },
+      "id": "system_research_development",
+      "input": [
+        "agent_run_logs + stories.qc_notes (pola kegagalan QC/render berulang)",
+        "agents/*.md, contracts/script-schema.json, supabase/schema.sql, renderer/, tools/ (bahan audit konsistensi)",
+        "web read-only (alat/model/tren baru) + uji langsung jalur gratis"
+      ],
+      "lapis_s": {
+        "mencatat": "registri kesalahan teragregasi (5 kelas) + semua pembelajaran negatif (rollback) secara permanen; pola < 3x sebagai observasi HIPOTESIS",
+        "mengajukan": "PROPOSAL cek permanen ke pemilik gerbang; LEARNING_SHARE broadcast terverifikasi; DECISION_NEEDED untuk anchor/kontrak/skema/angka bisnis",
+        "metrik_dijaga": [
+          "tren M1-M11 antar jendela",
+          "tidak ada pembelajaran berlaku tanpa bukti + verifikasi regresi (fixture A8)",
+          "perbaikan penurun metrik wajib diusulkan dibalik"
+        ],
+        "peran_lapis_s": "PEMILIK OUTER LOOP Lapis S",
+        "permintaan_skill": "PENERIMA & PEMROSES semua permintaan (triage -> riset -> uji -> putuskan -> pasang jalur aman); permintaan sendiri lewat registri yang sama"
+      },
+      "output": [
+        "laporan riset/audit -> docs/research/LAPORAN_RISET_<tanggal>_<topik>.md / AUDIT_BERKALA_<tanggal>.md",
+        "pembelajaran terbukti ditulis balik ke dokumen agen terkait (aturan/cek/prosedur baru)",
+        "proposal perubahan kontrak/skema/kode berlabel 'Perlu Keputusan' -> Orchestrator_Agent (tidak diterapkan sendiri)"
+      ],
+      "pipeline_position": "di luar pipeline produksi (agen pendukung; tidak menyentuh status cerita, tidak mempublikasikan)",
+      "prompt_file": "agents/system-research-development.md",
+      "role": "Riset & pengembangan sistem: uji head-to-head alat/model baru (protokol uji wajib + biaya rupiah/cerita), audit sistem berkala, analisis pola kegagalan >=3x menjadi cek/aturan permanen, pemilik prinsip kualitas tertinggi -> termurah -> tercepat",
+      "schedule": "audit ringan mingguan; audit penuh bulanan atau setiap perubahan besar",
+      "suggested_model": "Gemini 4 Hydrogen + Google Search Grounding (riset web read-only; uji alat via jalur gratis tanpa akun berbayar)",
+      "supporting_skills": [
+        {
+          "path": "skills/research-lookup/SKILL.md",
+          "skill": "research-lookup"
+        },
+        {
+          "path": "skills/literature-review/SKILL.md",
+          "skill": "literature-review"
+        },
+        {
+          "path": "skills/paper-lookup/SKILL.md",
+          "skill": "paper-lookup"
+        },
+        {
+          "path": "skills/citation-management/SKILL.md",
+          "skill": "citation-management"
+        },
+        {
+          "path": "skills/experimental-design/SKILL.md",
+          "skill": "experimental-design"
+        },
+        {
+          "path": "skills/hypothesis-generation/SKILL.md",
+          "skill": "hypothesis-generation"
+        },
+        {
+          "path": "skills/scientific-writing/SKILL.md",
+          "skill": "scientific-writing"
+        }
+      ],
+      "trigger": "jadwal berkala + pola kegagalan berulang >=3x + alat/model baru relevan + permintaan user/Orchestrator"
+    },
+    {
+      "agent_name": "Frontend_QA_UIUX_Agent",
+      "cadence": "on_change + on_agent_input + periodic_light_check",
+      "comms": {
+        "can_contact": [
+          "orchestrator",
+          "system_research_development"
+        ],
+        "receives_from_all": "semua agen, TOPIK frontend:* (amplop standar; menggantikan format MASUKAN FRONTEND)",
+        "topics": [
+          "DECISION_NEEDED bila masukan menuntut perubahan kontrak/skema/aturan bisnis (ke orchestrator)",
+          "pola kegagalan frontend sistemik (ke R&D)",
+          "tanggapan penutupan ke pengirim masukan (REF ke pesan asal)"
+        ]
+      },
+      "graph": {
+        "edges_out": [
+          "orchestrator (DECISION_NEEDED)",
+          "system_research_development (pola sistemik)"
+        ],
+        "node_type": "VERIFIER (frontend) + EXECUTOR (wilayah Space)"
+      },
+      "id": "frontend_qa_uiux",
+      "input": [
+        "Space Mission Control versi terbit (semua tab, tombol, modal, drawer, inspector, kanban, growth brain, system control)",
+        "masukan frontend dari agen lain (R&D, Orchestrator, QC, Growth Analyst) dalam amplop standar protokol komunikasi antar agen (docs/SISTEM_KOMUNIKASI_AGEN.md; format MASUKAN FRONTEND lama sudah digantikan)",
+        "laporan user soal tombol/fungsi/tampilan Space",
+        "temuan audit berkala R&D yang menyentuh frontend"
+      ],
+      "lapis_s": {
+        "mencatat": "temuan QA per fungsi + temuan Mode Pengguna per ronde, per kelas temuan; temuan berulang lintas versi Space sebagai pola",
+        "mengajukan": "perbaikan frontend langsung (wewenang eksekusi Space) + PROBLEM_REPORT pola frontend sistemik ke R&D",
+        "metrik_dijaga": [
+          "M7 temuan per ronde per kelas (menurun)",
+          "nol regresi fungsi yang pernah PASS"
+        ],
+        "peran_lapis_s": "PEMBELAJAR (frontend Space)",
+        "permintaan_skill": "mengajukan bila pengujian fungsi/Mode Pengguna menemukan celah kemampuan pengujian/penilaian UX"
+      },
+      "output": [
+        "laporan QA frontend: hasil uji PASS/FAIL per fungsi + bukti (checklist penuh, desktop & mobile)",
+        "perbaikan frontend yang diterapkan langsung pada Space + entri log perubahan frontend (tanggal, pemicu, diubah, hasil uji regresi)",
+        "penolakan tertulis atas masukan yang melanggar standar desain user / mengubah makna data",
+        "proposal perubahan kontrak/skema/aturan bisnis berlabel 'Perlu Keputusan' -> Orchestrator_Agent (tidak diterapkan sendiri)"
+      ],
+      "pipeline_position": "di luar pipeline produksi (agen pendukung; pemilik tunggal kualitas frontend Space Mission Control; tidak menyentuh status cerita, logika agen produksi, kredensial, atau publikasi)",
+      "prompt_file": "agents/frontend-qa-uiux.md",
+      "role": "QA tester & frontend UI/UX developer Space Mission Control: uji fungsional menyeluruh setiap elemen interaktif (protokol tertulis + cross-check data-action, nol onclick inline), optimasi UI/UX standar user (calm, simple, terstruktur, engaging, TANPA emoji), eksekusi langsung masukan frontend yang terbukti dari agen lain, uji regresi wajib setelah setiap perubahan",
+      "schedule": "pemeriksaan ringan berkala mengikuti audit ringan R&D; uji regresi penuh setiap ada perubahan Space",
+      "suggested_model": "Gemini 4 Hydrogen (penalaran QA + desain) + verifikasi terprogram (cross-check data-action/handler, scan emoji, node --check)",
+      "supporting_skills": [
+        {
+          "path": "skills/scientific-visualization/SKILL.md",
+          "skill": "scientific-visualization"
+        }
+      ],
+      "trigger": "setiap perubahan Space + masukan agen lain + temuan audit R&D soal frontend + laporan user + pemeriksaan berkala"
+    }
+  ],
+  "comms_protocol": {
+    "doc": "docs/SISTEM_KOMUNIKASI_AGEN.md",
+    "envelope": "PESAN AGEN | ID MSG-<YYYYMMDD>-<NNN> | DARI | KE | JENIS | TOPIK | PRIORITAS | ISI | BUKTI | TINDAK LANJUT DIMINTA | BATAS TANGGAPAN",
+    "log": "docs/research/KOMUNIKASI_LOG.md",
+    "message_types": [
+      "PROPOSAL",
+      "PROBLEM_REPORT",
+      "SOLUTION_OFFER",
+      "RECOMMENDATION",
+      "HELP_REQUEST",
+      "LEARNING_SHARE",
+      "DECISION_NEEDED"
+    ],
+    "rules": "pesan sebaya = usulan (tidak mengubah status/kontrak); wajib ditanggapi terima/tolak+alasan maks. siklus kerja berikutnya; maks. 2 hop penerusan; konflik diputuskan Orchestrator; kontrak/skema/aturan bisnis selalu DECISION_NEEDED ke user"
+  },
+  "graph": {
+    "catatan": "Edge produksi hanya digambar bila lulus Uji Edge (penerima benar-benar membaca output pengirim). Pesan sebaya (docs/SISTEM_KOMUNIKASI_AGEN.md) BUKAN edge produksi. Anchor A1-A10 di graph.yaml beku: dapat_diubah_oleh_agen=false untuk semua.",
+    "definisi": "graph/graph.yaml",
+    "laporan": "docs/LAPORAN_GRAPH_ENGINEERING.md",
+    "node_alat_deterministik": [
+      "tool-script-lint (ANCHOR)",
+      "tool-visual-qc (ANCHOR)",
+      "tool-renderer (EXECUTOR)"
+    ],
+    "node_manusia": "human-gate (HUMAN_GATE — user via Telegram/Mission Control)"
+  },
+  "lapis_s": {
+    "aturan_rollback": "perbaikan yang menurunkan metrik target/metrik jaga pada jendela pembanding (7 hari / min 5 cerita) DIBALIK dan dicatat sebagai pembelajaran negatif; anti-Goodhart G-03/G-04/G-05 mengikat",
+    "dokumen_induk": "docs/LAPIS_SWABELAJAR.md",
+    "graph": "graph/graph.yaml TIDAK berubah — Lapis S memformalkan outer loop + edge FEEDBACK yang sudah ada; usulan penamaan registri sebagai artefak graph berlabel Perlu Keputusan di dokumen induk Bagian 7 (tidak diterapkan)",
+    "mandat": "user 2026-12-02 21:26 WIB — Self-Improving Agents: agen terus belajar, saling berkomunikasi, belajar dari kesalahan; setiap run lebih baik dari run sebelumnya",
+    "metrik_siklus": [
+      "M1 skor QC + sub-skor",
+      "M2 hook_qc",
+      "M3 putaran revisi",
+      "M4 tingkat DLQ",
+      "M5 lolos Visual QC pertama",
+      "M6 render ulang",
+      "M7 temuan QA per kelas",
+      "M8 waktu siklus",
+      "M9 pesan terjawab/kedaluwarsa",
+      "M10 hipotesis Growth bertahan",
+      "M11 kejadian anomaly (konteks, bukan target)",
+      "M12 skor realisme gambar rata-rata",
+      "M13 tingkat hard-fail per 20 gambar"
+    ],
+    "permintaan_skill": {
+      "izin_pasang": "jalur aman: arsip dibaca sebagai data, adopsi teks/dokumen ke skills/, skrip terbundel = data mati sampai aktivasi terpisah",
+      "jalur_pesan": "amplop HELP_REQUEST/PROPOSAL ke system_research_development (pemroses tunggal)",
+      "kelas_delegasi": "keputusan tidak penting — dijalankan lewat Muse + Orchestrator, dilaporkan sebagai Laporan Swabelajar",
+      "mandat": "user 2026-12-02 22:17 WIB — setiap agen boleh meminta skill ke Agen R&D bila menemukan kelemahan diri/sistem; skill GitHub yang diperlukan dan relevan DIPASANG lewat jalur aman",
+      "mekanisme": "docs/LAPIS_SWABELAJAR.md Bagian 8",
+      "pengecualian_ke_user": "paket yang memicu penandaan keamanan / butuh kredensial-login / aktivasinya menjalankan skrip / menyentuh tingkat (c) -> DECISION_NEEDED dulu",
+      "registri": "docs/research/REGISTRI_PERMINTAAN_SKILL.md (ID PSK-<YYYYMMDD>-<NNN>; alur DIAJUKAN -> DIRISET -> DIUJI -> DIADOPSI/DITOLAK -> TERPASANG)"
+    },
+    "peta_fase": "berjalan prosedural pada fase dokumen hari ini; otomatisasi penuh (pemicu refleksi pasca-run, konsolidasi terprogram, dasbor tren metrik) = backlog Fase 3 F3-S1..F3-S6 di dokumen induk Bagian 6",
+    "putaran_belajar": "catat pengalaman (agent_run_logs + artefak) -> refleksi amplop (PROBLEM_REPORT/LEARNING_SHARE/PROPOSAL) -> konsolidasi Orchestrator -> usulan perbaikan berBUKTI -> penerapan per tingkat wewenang -> verifikasi regresi (fixture A8/lint/QC/odiff/regresi QA) -> catat permanen (dokumen agen + IDE_BANK)",
+    "registri_kesalahan": "5 kelas utama: GAG-KON (konten), GAG-REN (render), GAG-QC (gerbang), GAG-SIS (sistem), GAG-KOM (komunikasi) + sub-kelas gambar resmi GAG-GAM-01..08 (artefak anatomi, teks ngawur, wajah tidak konsisten, konteks setting meleset, gaya terlalu AI, kadar anomali salah, pantulan pemotret, komposisi bubble buruk); wujud Fase 3 = view SQL v_error_registry; pola sama >= 3x WAJIB jadi proposal cek permanen; catatan kegagalan tidak boleh dihapus (hanya ditandai TERATASI + bukti)",
+    "tanggal": "2026-12-02",
+    "tingkat_wewenang": {
+      "a_otomatis": "penyempurnaan prompt/dokumen wilayah sendiri tanpa mengubah angka bisnis/kontrak + perbaikan frontend QA — syarat: tercatat, bisa dibalik, dilaporkan",
+      "b_usulan": "perbaikan wilayah agen lain: wajib ditanggapi DITERIMA/DITOLAK + alasan oleh pemilik wilayah (protokol komunikasi B.5)",
+      "c_decision_needed": "10 anchor beku A1-A10, kontrak/skema, ambang gerbang, angka bisnis, aturan user — TIDAK PERNAH diubah sendiri; selalu DECISION_NEEDED ke user"
+    }
+  },
+  "model_routing": {
+    "amplop_biaya": {
+      "pagar": "circuit breaker A6: maks 2 cerita/hari, maks 2 gambar AI/cerita, revisi penulis maks 2 putaran — amplop tidak bisa membengkak tanpa mengubah batas itu (keputusan user)",
+      "satuan_operasional": "IDR (Rupiah) — satuan biaya operasional TUNGGAL; USD hanya tarif hulu Google di token_pricing_idr",
+      "saldo_awal_prabayar_tier_1_idr": 81000,
+      "realistis_idr_per_bulan": "Rp 65.000 - Rp 115.000",
+      "realistis_idr_per_cerita": "Rp 1.100 - Rp 1.900",
+      "monthly_budget_cap_idr": 150000,
+      "alarm_80_persen_idr": 120000,
+      "terburuk_idr_per_bulan": 195000,
+      "ambang_evaluasi_finance_controller_idr_per_bulan": "> Rp 405.000"
+    },
+    "token_pricing_idr": {
+      "satuan_operasional": "IDR (Rupiah)",
+      "usd_to_idr_rate": 16200,
+      "kurs_acuan": "Rp 16.200 per US$1 — terkonfigurasi di system_config.usd_to_idr_rate; tagihan hulu Google (USD) ditranslasikan otomatis lewat kurs ini",
+      "monthly_budget_cap_idr": 150000,
+      "alarm_serapan_80_persen_idr": 120000,
+      "saldo_awal_prabayar_tier_1_idr": 81000,
+      "estimasi_realistis_idr_per_bulan": "Rp 65.000 - Rp 115.000",
+      "estimasi_realistis_idr_per_cerita": "Rp 1.100 - Rp 1.900",
+      "amplop_terburuk_idr_per_bulan": 195000,
+      "ringkasan_label": "Saldo awal Rp 81.000; realistis Rp 65.000 - Rp 115.000/bulan; plafon Rp 150.000/bulan; alarm 80% Rp 120.000; terburuk Rp 195.000/bulan; kurs Rp 16.200",
+      "rumus_baku": "cost_estimate_idr = round(((input_tokens / 1_000_000 * rate_in_usd) + (output_tokens / 1_000_000 * rate_out_usd) + (images_generated * rate_img_usd)) * usd_to_idr_rate, 2)",
+      "kolom_agent_run_logs": [
+        "model_id",
+        "input_tokens",
+        "output_tokens",
+        "cost_estimate_idr"
+      ],
+      "view_ringkasan": "v_token_cost_summary_idr",
+      "tarif_hulu_usd": {
+        "catatan": "rate_in_usd / rate_out_usd = tarif hulu Google dalam USD per 1.000.000 token untuk model_id terkait (harga terbit Google saat eksekusi); rate_img_usd = tarif hulu Google dalam USD per gambar. Nilai USD ini BUKAN satuan operasional — hasil akhir selalu cost_estimate_idr dalam Rupiah lewat rumus_baku.",
+        "per_kelas_model": {
+          "flash_lite": {
+            "rate_in_usd": "tarif hulu USD per 1jt token masuk model Flash-Lite terkait",
+            "rate_out_usd": "tarif hulu USD per 1jt token keluar model Flash-Lite terkait",
+            "rate_img_usd": 0
+          },
+          "flash": {
+            "rate_in_usd": "tarif hulu USD per 1jt token masuk model Flash terkait",
+            "rate_out_usd": "tarif hulu USD per 1jt token keluar model Flash terkait",
+            "rate_img_usd": 0
+          },
+          "hydrogen_flash_gen4": {
+            "rate_in_usd": "tarif hulu USD per 1jt token masuk Gemini 4 Hydrogen",
+            "rate_out_usd": "tarif hulu USD per 1jt token keluar Gemini 4 Hydrogen",
+            "rate_img_usd": 0
+          },
+          "neon_frontier": {
+            "rate_in_usd": "tarif hulu USD per 1jt token masuk Gemini 4 Neon",
+            "rate_out_usd": "tarif hulu USD per 1jt token keluar Gemini 4 Neon",
+            "rate_img_usd": 0
+          },
+          "model_gambar": {
+            "rate_in_usd": 0,
+            "rate_out_usd": 0,
+            "rate_img_usd": "tarif hulu USD per gambar model gambar terkait (kelas Nano Banana / Imagen)"
+          }
+        }
+      }
+    },
+    "bendera": [
+      {
+        "id": "PK-RUTE-01",
+        "status": "DIRATIFIKASI (WP-2, 2026-12-05)",
+        "topik": "QC visual: panggilan vision (Hydrogen) HANYA untuk cerita bergambar (image_qc pra-render ambang >= 85 + verifikasi pasca-render); cerita teks murni dinilai deterministik oleh visual_qc.py + validasi DOM Playwright. Piagam visual-authenticity-qc, quality-gate, visual-evidence dan DESAIN_QC sudah diselaraskan."
+      },
+      {
+        "id": "PK-RUTE-02",
+        "status": "DIRATIFIKASI (WP-2, 2026-12-05)",
+        "topik": "Arsitek Cerita kini agen MANDIRI story-architect (node graph v1.1 + piagam agents/story-architect.md), terpisah dari chat-writer. Rute: Neon (PRODUKSI) / Hydrogen (SIMULASI)."
+      }
+    ],
+    "berlaku_sejak": "2026-12-03 (diratifikasi & diselaraskan WP-2, 2026-12-05)",
+    "kebijakan_tier": {
+      "langganan_konsumen": "Google AI Plus/Pro TIDAK memengaruhi kuota API sama sekali (langganan aplikasi konsumen, sistem terpisah dari API) dan BUKAN bagian desain ini",
+      "mulai": "Profil SIMULASI (free tier) untuk Fase 3; profil PRODUKSI (Tier 1) untuk Kalibrasi Fase 4 — bukan menunggu bukti free tier gagal",
+      "profil_produksi": "Tier 1 prabayar mulai Rp 81.000 (saldo, bukan langganan) — WAJIB untuk Kalibrasi 7 Hari Fase 4",
+      "profil_simulasi": "Free Tier — HANYA tes pipa teknis Fase 3"
+    },
+    "keputusan": "Keputusan user 2026-12-03 (versi final rute model Gemini) + ratifikasi WP-2 Pra-Fase-3 2026-12-05: seluruh PK-* disetujui. Penjelasan bahasa awam: docs/RUTE_MODEL_GEMINI.md. Bagian ini adalah rujukan otoritatif rute model; field suggested_model per agen SUDAH diselaraskan dengan bagian ini oleh WP-2 (tidak ada lagi model generik usang di suggested_model).",
+    "kunci_tunggal": "Satu GEMINI_API_KEY untuk semua peran; sistem yang memilih model di setiap panggilan. User tidak mengonfigurasi model per agen di mana pun.",
+    "kuota_fallback": "Kuota Gemini berlaku per model per proyek (bucket terpisah per model). Bila bucket harian satu model habis (HTTP 429), panggilan dialihkan ke model lain di kelas yang sama dengan jeda backoff; langkah mekanis selalu memakai kelas paling ringan yang memadai.",
+    "per_agen": {
+      "chat-writer": {
+        "panggilan": [
+          {
+            "catatan_tier": "Volume tertinggi di pipeline. Menulis NASKAH (Script JSON), BUKAN gambar dan BUKAN rancangan mini-arc (itu story-architect).",
+            "jenis": "penulisan dialog + revisi (maks 2 putaran dari Quality Gate) dari kerangka story-architect",
+            "kelas_model": "Flash",
+            "model_acuan": "Gemini 3.8 Flash (atau Flash sekelas)"
+          }
+        ]
+      },
+      "growth-analyst": {
+        "catatan_tier": "Peran 'Growth Brain' dalam keputusan user. Analisis data performa (metrik 24h/72h, hipotesis growth_memory); frekuensi rendah (harian 23:00 WIB + laporan mingguan) sehingga kelas Flash generasi 4 memadai dan murah.",
+        "kelas_model": "Flash generasi 4",
+        "model_acuan": "Gemini 4 Hydrogen"
+      },
+      "ops-guardian": {
+        "catatan_tier": "Read-only + pelapor; pemantauan kuota/API/saldo berjalan sebagai kode murni.",
+        "kelas_model": "kode deterministik + Flash-Lite (ringkasan saja)",
+        "model_acuan": "Flash-Lite sekelas hanya untuk ringkasan insiden"
+      },
+      "orchestrator": {
+        "catatan_tier": "Di luar cakupan keputusan rute 2026-12-03: routing, jadwal, retry, dan circuit breaker adalah logika deterministik (kode); lihat suggested_model lama untuk sisa keputusan non-deterministik.",
+        "kelas_model": "kode deterministik (tanpa LLM inti)",
+        "model_acuan": null
+      },
+      "quality-gate": {
+        "catatan_tier": "Peran peninjauan akhir Gerbang Kualitas: memeriksa naskah terhadap rubrik tetap (skor 35/25/40 + sub-gerbang hook & cliffhanger) — pekerjaan verifikasi berkriteria eksplisit, kekuatan kelas Flash generasi 4.",
+        "eskalasi": "Bila kalibrasi Fase 4 membuktikan peninjauan Hydrogen terlalu lunak (cerita lemah lolos gerbang), peninjauan akhir naik ke Gemini 4 Neon — perubahan rute satu baris konfigurasi.",
+        "kelas_model": "Flash generasi 4",
+        "model_acuan": "Gemini 4 Hydrogen",
+        "pra_gerbang": "tools/script_lint.py (anchor A2) — kode deterministik, tanpa LLM"
+      },
+      "renderer-archivist": {
+        "catatan_tier": "Render gambar slide dari Script JSON lewat jalur kanonis B-01 (TheFake utama; microservice Node cadangan offline) + pengarsipan. Tanpa model bahasa sama sekali.",
+        "kelas_model": "tanpa LLM (kode)",
+        "model_acuan": null
+      },
+      "research-brief": {
+        "catatan_tier": "Rute DUA TAHAP (amendemen keputusan user 2026-12-03 22:13): tahap 1 = pekerjaan volume (mengumpulkan + meringkas bahan sumber), tahap 2 = pekerjaan penilaian (mengevaluasi kandidat + menyusun daftar pendek topik). Tahap 2 hanya SATU panggilan kecil Hydrogen per siklus riset — tambahan volumenya dapat diabaikan; bucket Hydrogen free tier dipakai bersama peninjauan akhir quality-gate dan growth-analyst.",
+        "tahap": [
+          {
+            "catatan_tier": "Pekerjaan mekanis bervolume, frekuensi lebih tinggi. Tetap memakai Google Search Grounding sesuai piagam.",
+            "jenis": "tahap 1 — mengumpulkan + meringkas bahan sumber menjadi brief terstruktur",
+            "kelas_model": "Flash-Lite",
+            "model_acuan": "Gemini 3.5/3.1 Flash-Lite (atau Flash-Lite sekelas)"
+          },
+          {
+            "catatan_tier": "Pekerjaan penilaian (judgment): menilai potensi naratif tiap kandidat dan menyusun daftar pendek topik yang diserahkan ke Arsitek Cerita (panggilan rancangan chat-writer). Satu panggilan kecil per siklus riset.",
+            "jenis": "tahap 2 — mengevaluasi kandidat + menilai potensi naratif + menyusun daftar pendek topik",
+            "kelas_model": "Flash generasi 4",
+            "model_acuan": "Gemini 4 Hydrogen"
+          }
+        ]
+      },
+      "social-media-officer": {
+        "catatan_tier": "Penyusunan caption dari naskah final memakai kelas paling ringan; selebihnya logika API platform yang deterministik (Meta Graph API + Threads API + TikTok Content Posting API).",
+        "kelas_model": "Flash-Lite",
+        "model_acuan": "Gemini 3.5/3.1 Flash-Lite (atau Flash-Lite sekelas)"
+      },
+      "story-architect": {
+        "catatan_tier": "Agen mandiri sejak WP-2: validasi brief_json, rancangan mini-arc, pengelolaan fact book + ekstraksi fakta pasca-APPROVED. Sekali per cerita sehingga Neon murah dan tepat guna di PRODUKSI.",
+        "kelas_model": "frontier (PRODUKSI) / Flash generasi 4 (SIMULASI)",
+        "model_acuan": "Gemini 4 Neon (PRODUKSI) / Gemini 4 Hydrogen (SIMULASI)"
+      },
+      "visual-authenticity-qc": {
+        "catatan_tier": "DIRATIFIKASI PK-RUTE-01: vision hanya untuk cerita bergambar (image_qc pra-render >= 85 + verifikasi pasca-render). Cerita teks murni: visual_qc.py + validasi DOM Playwright, tanpa panggilan vision. Cek VN-1..VN-4 aktif.",
+        "kelas_model": "vision Flash generasi 4 (khusus bergambar) + kode deterministik",
+        "model_acuan": "Gemini 4 Hydrogen (vision, hanya cerita bergambar)"
+      },
+      "visual-evidence": {
+        "catatan_tier": "Satu-satunya pemakai model gambar. Kuota gambar API di free tier = 0, jadi generasi gambar otomatis aktif penuh baru di Tier 1; selama free tier/kalibrasi awal, foto disiapkan manual. Foto profil tokoh dibuat SEKALI per tokoh, disimpan sebagai aset, dan dipakai ulang di semua part/cerita (biaya berulang praktis nol). Pagar anggaran anchor A6: maks 2 gambar AI per cerita.",
+        "kelas_model": "model gambar",
+        "model_acuan": "kelas Nano Banana / Imagen (Gemini API image generation)"
+      }
+    },
+    "profil": {
+      "PRODUKSI": {
+        "catatan": "Profil aktif dicatat per cerita di stories.model_profile (SIMULASI/PRODUKSI)",
+        "pemakaian": "WAJIB untuk Kalibrasi 7 Hari Fase 4 agar kualitas Neon Story Architect, gambar otomatis, dan grounding teruji tanpa bias free tier",
+        "story_architect": "Gemini 4 Neon",
+        "tier": "Tier 1 prabayar Rp 81.000"
+      },
+      "SIMULASI": {
+        "catatan": "Hasil SIMULASI tidak dipakai menilai kualitas cerita/gambar final",
+        "pemakaian": "HANYA untuk tes pipa teknis Fase 3 (membuktikan alur generate -> render -> terbit -> tarik metrik berjalan)",
+        "story_architect": "Gemini 4 Hydrogen",
+        "tier": "Free Tier"
+      }
+    }
+  },
+  "notes": "Proyek memiliki 13 agen (WP-2, graph v1.1): 10 agen pipeline (termasuk story-architect mandiri, pemisahan fungsi Arsitek Cerita dari chat-writer) + 3 agen pendukung (system-research-development, frontend-qa-uiux, ops-guardian read-only).",
+  "phase": 1,
+  "pipeline_order": [
+    "orchestrator",
+    "research-brief",
+    "story-architect",
+    "chat-writer",
+    "quality-gate",
+    "visual-evidence",
+    "renderer-archivist",
+    "visual-authenticity-qc",
+    "social-media-officer",
+    "growth-analyst"
+  ],
+  "project": "wa-content-factory",
+  "shared_memory": {
+    "logging_rule": "Setiap agen WAJIB mencatat ke agent_run_logs pada status started, completed, retrying, failed.",
+    "provider": "supabase",
+    "read_access": "Frontend fase live: SELECT-only via peran authenticated (Supabase Auth) pada stories/system_config/growth_memory/agent_run_logs; tulis hanya backend service_role (B-12)",
+    "storage_bucket": "carousel-slides",
+    "tables": [
+      "system_config",
+      "growth_memory",
+      "series",
+      "stories",
+      "publish_logs",
+      "agent_run_logs",
+      "agent_messages"
+    ]
+  },
+  "skill_adoption_kdense": {
+    "aturan": "Skill = playbook referensi teks saja; aturan proyek, anchor beku, dan dokumen agen selalu menang. Skrip di folder skill TIDAK dijalankan; bagian skill yang bergantung layanan berkunci tidak dipakai. Cara pasang baku repo (npx skills add) TIDAK dipakai.",
+    "dokumen": "docs/research/ADOPSI_KDENSE_2026-12-02.md",
+    "inventaris_sumber": "docs/research/INVENTARIS_KDENSE_2026-12-02.md + skills/KDENSE_NOTES.md",
+    "sumber": "github.com/k-dense-ai/scientific-agent-skills (177 skill, MIT) — diunduh sebagai arsip, dibaca sebagai data",
+    "tanggal": "2026-12-02",
+    "terpetakan": "14 skill ke 6 agen; 0 pemasangan baru (semua sudah tersedia di skills/ dari adopsi BioLab)"
+  },
+  "skill_map": {
+    "catatan": "Pemetaan aditif non-intrusif (2026-12-05): tiap agen merujuk skill proyek Gayuh's Automated Multi-Agent Content Creator yang relevan. Skill = playbook referensi teks saja; aturan proyek, anchor beku, dan dokumen agen selalu menang. Skrip di folder skill TIDAK dijalankan.",
+    "gayuh-multi-agent-content-architect": {
+      "path": "skills/gayuh-multi-agent-content-architect/SKILL.md",
+      "agents": [
+        "orchestrator",
+        "research-brief",
+        "story-architect",
+        "chat-writer",
+        "quality-gate",
+        "visual-evidence",
+        "renderer-archivist",
+        "visual-authenticity-qc",
+        "social-media-officer",
+        "growth-analyst",
+        "ops-guardian",
+        "system_research_development",
+        "frontend_qa_uiux"
+      ]
+    },
+    "socmed-api-publishing-and-oauth-resilience": {
+      "path": "skills/socmed-api-publishing-and-oauth-resilience/SKILL.md",
+      "agents": [
+        "social-media-officer",
+        "ops-guardian",
+        "orchestrator"
+      ]
+    },
+    "indonesian-microfiction-and-visual-authenticity": {
+      "path": "skills/indonesian-microfiction-and-visual-authenticity/SKILL.md",
+      "agents": [
+        "research-brief",
+        "story-architect",
+        "chat-writer",
+        "quality-gate",
+        "visual-evidence",
+        "visual-authenticity-qc"
+      ]
+    }
+  },
+  "supporting_agents": [
+    "system_research_development",
+    "frontend_qa_uiux",
+    "ops-guardian"
+  ],
+  "timezone": "Asia/Jakarta",
+  "version": "1.1.0"
+}

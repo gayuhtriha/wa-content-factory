@@ -1,0 +1,11 @@
+{
+  "name": "wa-content-factory-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alat bantu Node untuk WA Content Factory (slide_planner memakai satori).",
+  "type": "module",
+  "dependencies": {
+    "odiff-bin": "^4.5.0",
+    "satori": "^0.64.3"
+  }
+}

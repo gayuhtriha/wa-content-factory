@@ -1,0 +1,17 @@
+# Secrets — jangan pernah commit kredensial asli
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Hasil render & artefak lokal
+output/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
