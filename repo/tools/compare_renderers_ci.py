@@ -104,7 +104,7 @@ def main() -> int:
                 "telemetry_sample": (tf_res.get("telemetry") or [])[:6],
                 "visual_qc_passed": tf_vqc_ok,
                 "visual_qc_score": tf_vqc.get("programmatic_check_score"),
-                "visual_qc_failures": tf_vqc.get("failed_checks") or tf_vqc.get("errors") or [],
+                "visual_qc_report": tf_vqc,
                 "urls": uploaded["thefake"],
             },
             "internal": {

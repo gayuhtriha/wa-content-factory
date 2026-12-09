@@ -4,9 +4,13 @@
  * thefake_render.js — Penggerak Headless Playwright ke Editor Web TheFake
  * (https://www.thefake.design/app?platform=whatsapp&mode=chat&panel=editor)
  *
- * Mengubah Script JSON + foto bukti menjadi set slide dual-viewport:
- *   - 9_16 : 1080x1920 (chatShareFormat = "short_video", slide inti ig_extension !== true)
- *   - 4_5  : 1080x1350 (chatShareFormat = "post", seluruh slide)
+ * Menangkap store Zustand utama (`useChatStore`) secara deterministik saat boot lewat
+ * `context.addInitScript` (intersepsi `Object.assign(hook, storeApi)` khas Zustand),
+ * menyuntikkan Android/iOS Dark/Light Mode + riwayat percakapan + pesan per slide +
+ * foto bukti berfilter Sharp anti-AI, lalu memanggil pengekspor PNG native TheFake
+ * (`onExportScreenshot`) pada dua rasio native:
+ *   - 9_16 : chatShareFormat = "short_video" (1080x1920 native)
+ *   - 4_5  : chatShareFormat = "post"        (1080x1350 native)
  */
 
 const fs = require('fs');
@@ -33,13 +37,12 @@ function sanitizeCode(value, fallback) {
 
 function makeNoiseRaw(width, height, alpha) {
   const buf = Buffer.alloc(width * height * 4);
-  for (let i = 0; i < width * height; i++) {
+  for (let i = 0; i < width * height * 4; i += 4) {
     const g = 96 + Math.floor(Math.random() * 96);
-    const o = i * 4;
-    buf[o] = g;
-    buf[o + 1] = g;
-    buf[o + 2] = g;
-    buf[o + 3] = alpha;
+    buf[i] = g;
+    buf[i + 1] = g;
+    buf[i + 2] = g;
+    buf[i + 3] = alpha;
   }
   return buf;
 }
@@ -146,7 +149,9 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
   const rawSeq = [];
   if (Number(slide.slide_number) === 1 && convType !== 'first_contact' && history && Array.isArray(history.messages) && history.messages.length > 0) {
     rawSeq.push({ type: 'date_divider', date_label: history.date_label || 'Kemarin' });
-    const tailHist = history.messages.slice(-3);
+    // Pada 4:5 (1080x1350) ruang vertikal lebih ringkas, tampilkan 2-3 bubble ekor riwayat agar seluruh pesan utama muat utuh
+    const histLimit = shareFormat === 'post' ? 2 : 3;
+    const tailHist = history.messages.slice(-histLimit);
     for (const hm of tailHist) rawSeq.push(hm);
     rawSeq.push({ type: 'date_divider', date_label: 'Hari ini' });
   }
@@ -273,151 +278,87 @@ function buildTheFakeSlideState(script, slide, evidenceUris, shareFormat) {
 }
 
 async function injectSlideIntoTheFakePage(page, slidePayload) {
-  const fiberResult = await page.evaluate((payload) => {
+  const res = await page.evaluate((payload) => {
+    const stores = Array.isArray(window.__WACF_ZUSTAND_STORES__) ? window.__WACF_ZUSTAND_STORES__ : [];
+    let chatApi = null;
+    for (const api of stores) {
+      try {
+        const st = api && typeof api.getState === 'function' ? api.getState() : null;
+        if (st && typeof st.setMessages === 'function' && typeof st.setHeader === 'function' && typeof st.setSettings === 'function') {
+          chatApi = api;
+          break;
+        }
+      } catch (_) {}
+    }
+
+    if (!chatApi) {
+      return { method: 'no-zustand-api-captured', storesCaptured: stores.length };
+    }
+
+    const st = chatApi.getState();
+    if (typeof st.setPlatformAndMode === 'function') st.setPlatformAndMode('whatsapp', 'chat');
+    if (typeof st.setOs === 'function') st.setOs(payload.os);
+    if (typeof st.setDeviceType === 'function') st.setDeviceType('mobile');
+    if (typeof st.setShowMockup === 'function') st.setShowMockup(false);
+    if (typeof st.setChatShareFormat === 'function') st.setChatShareFormat(payload.shareFormat);
+    if (typeof st.setIsGroupChat === 'function') st.setIsGroupChat(false, []);
+    st.setHeader(payload.header);
+    st.setSettings((prev) => ({ ...(prev || {}), ...payload.settingsPatch }));
+    st.setMessages(payload.messages);
+
+    const st2 = chatApi.getState();
+    if (typeof st2.setVisibleCount === 'function') st2.setVisibleCount((st2.messages || []).length);
+    if (typeof st2.setIsAnimating === 'function') st2.setIsAnimating(false);
+    if (typeof st2.setIsTyping === 'function') st2.setIsTyping(false);
+
+    // Juga sinkronkan prop onShareFormatChange di ExportModal bila tersedia agar targetDimensions ikut berubah
     try {
-      localStorage.setItem('thefake:feedback-intro:v1', 'seen');
-      localStorage.setItem('thefake:feedback-prompt:v1', JSON.stringify({ responded: true }));
-      localStorage.setItem('thefake:first-visit-control-hint:v4', '1');
-      localStorage.setItem('thefake:dark-mode-hint:v1', '1');
-      localStorage.setItem('thefake:export-nudge:v1', '1');
-      localStorage.setItem('thefake:message-tap-hint:v1', '1');
+      const seen = new Set();
+      const queue = [];
+      for (const el of Array.from(document.querySelectorAll('main, body > div, .preview-render-scope'))) {
+        const fk = Object.keys(el).find((k) => k.startsWith('__reactFiber$') || k.startsWith('__reactContainer$'));
+        if (fk && el[fk]) queue.push(el[fk]);
+      }
+      let steps = 0;
+      while (queue.length > 0 && steps++ < 5000) {
+        const fib = queue.shift();
+        if (!fib || seen.has(fib)) continue;
+        seen.add(fib);
+        const mp = fib.memoizedProps;
+        if (mp && typeof mp.onShareFormatChange === 'function') {
+          mp.onShareFormatChange(payload.shareFormat);
+          break;
+        }
+        if (fib.return && !seen.has(fib.return)) queue.push(fib.return);
+        if (fib.child && !seen.has(fib.child)) queue.push(fib.child);
+        if (fib.sibling && !seen.has(fib.sibling)) queue.push(fib.sibling);
+      }
     } catch (_) {}
 
-    const seen = new Set();
-    let storeSlice = null;
-    let storeApi = null;
-
-    function inspectVal(val) {
-      if (!val || (typeof val !== 'object' && typeof val !== 'function')) return;
-      if (typeof val.getState === 'function' && typeof val.setState === 'function') {
-        try {
-          const st = val.getState();
-          if (st && typeof st.setMessages === 'function' && typeof st.setHeader === 'function') {
-            storeApi = val;
-            storeSlice = st;
-          }
-        } catch (_) {}
-      }
-      if (typeof val.setMessages === 'function' && typeof val.setHeader === 'function' && typeof val.setSettings === 'function') {
-        storeSlice = val;
-      }
-    }
-
-    function walkHooks(memoState) {
-      let cur = memoState;
-      let guard = 0;
-      while (cur && guard++ < 60) {
-        inspectVal(cur.memoizedState);
-        if (cur.memoizedState && typeof cur.memoizedState === 'object') {
-          inspectVal(cur.memoizedState.value);
-          inspectVal(cur.memoizedState.getSnapshot);
-          if (Array.isArray(cur.memoizedState)) {
-            for (const item of cur.memoizedState) inspectVal(item);
-          }
-        }
-        if (cur.queue) inspectVal(cur.queue.lastRenderedState);
-        cur = cur.next;
-      }
-    }
-
-    const allEls = Array.from(document.querySelectorAll('.preview-render-scope, [data-preview-theme], main, body > div'));
-    const queue = [];
-    for (const el of allEls) {
-      const fk = Object.keys(el).find((k) => k.startsWith('__reactFiber$') || k.startsWith('__reactContainer$'));
-      if (fk && el[fk]) queue.push(el[fk]);
-    }
-
-    let steps = 0;
-    while (queue.length > 0 && steps++ < 4000 && !storeSlice) {
-      const fib = queue.shift();
-      if (!fib || seen.has(fib)) continue;
-      seen.add(fib);
-      inspectVal(fib.memoizedProps);
-      inspectVal(fib.stateNode);
-      walkHooks(fib.memoizedState);
-      if (fib.return && !seen.has(fib.return)) queue.push(fib.return);
-      if (fib.child && !seen.has(fib.child)) queue.push(fib.child);
-      if (fib.sibling && !seen.has(fib.sibling)) queue.push(fib.sibling);
-    }
-
-    if (storeSlice) {
-      if (typeof storeSlice.setPlatformAndMode === 'function') storeSlice.setPlatformAndMode('whatsapp', 'chat');
-      if (typeof storeSlice.setOs === 'function') storeSlice.setOs(payload.os);
-      if (typeof storeSlice.setShowMockup === 'function') storeSlice.setShowMockup(false);
-      if (typeof storeSlice.setChatShareFormat === 'function') storeSlice.setChatShareFormat(payload.shareFormat);
-      if (typeof storeSlice.setIsGroupChat === 'function') storeSlice.setIsGroupChat(false, []);
-      storeSlice.setHeader(payload.header);
-      storeSlice.setSettings((prev) => ({ ...(prev || {}), ...payload.settingsPatch }));
-      storeSlice.setMessages(payload.messages);
-      if (typeof storeSlice.setVisibleCount === 'function') storeSlice.setVisibleCount(payload.messages.length);
-      if (typeof storeSlice.setIsAnimating === 'function') storeSlice.setIsAnimating(false);
-      if (typeof storeSlice.setIsTyping === 'function') storeSlice.setIsTyping(false);
-      if (storeApi) {
-        const nowSt = storeApi.getState();
-        return {
-          method: 'fiber-zustand',
-          msgCount: (nowSt.messages || []).length,
-          shareFormat: nowSt.chatShareFormat,
-          hasApi: true,
-        };
-      }
-      return { method: 'fiber-slice', msgCount: payload.messages.length, shareFormat: payload.shareFormat };
-    }
-
-    const raw = localStorage.getItem('thefake-chat-store') || sessionStorage.getItem('thefake-chat-store');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.state) {
-        const st = parsed.state;
-        st.platform = 'whatsapp';
-        st.mode = 'chat';
-        st.os = payload.os;
-        st.showMockup = false;
-        st.chatShareFormat = payload.shareFormat;
-        st.sharedChatEdited = true;
-        st.isGroupChat = false;
-        st.participants = [];
-        st.header = payload.header;
-        st.settings = { ...(st.settings || {}), ...payload.settingsPatch };
-        st.messages = payload.messages;
-        st.visibleCount = payload.messages.length;
-        if (st.modeStates && st.modeStates.chat) {
-          st.modeStates.chat = {
-            ...st.modeStates.chat,
-            platform: 'whatsapp',
-            os: payload.os,
-            isGroupChat: false,
-            participants: [],
-            header: payload.header,
-            settings: st.settings,
-            messages: payload.messages,
-          };
-        }
-        const serialized = JSON.stringify(parsed);
-        localStorage.setItem('thefake-chat-store', serialized);
-        sessionStorage.setItem('thefake-chat-store', serialized);
-        return { method: 'storage-reload', msgCount: payload.messages.length };
-      }
-    }
-    return { method: 'failed' };
+    const finalSt = chatApi.getState();
+    return {
+      method: 'zustand-direct-api',
+      os: finalSt.os,
+      darkMode: finalSt.settings && finalSt.settings.darkMode,
+      shareFormat: finalSt.chatShareFormat,
+      headerName: finalSt.header && finalSt.header.name,
+      msgCount: (finalSt.messages || []).length,
+    };
   }, slidePayload);
 
-  if (fiberResult.method === 'storage-reload') {
-    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForSelector('.preview-render-scope', { timeout: 20000 });
-    await page.waitForTimeout(1100);
-  } else if (fiberResult.method === 'failed') {
-    throw new Error('Gagal menemukan store Zustand maupun thefake-chat-store di halaman TheFake');
-  } else {
-    await page.waitForTimeout(550);
+  if (res.method !== 'zustand-direct-api') {
+    throw new Error(`Zustand store API tidak tertangkap: ${JSON.stringify(res)}`);
   }
-  return fiberResult;
+
+  // Tunggu React + Remotion merender frame terbaru (dan memuat data URI foto bukti bila ada)
+  await page.waitForTimeout(750);
+  return res;
 }
 
 async function captureTheFakePngBuffer(page, tempDir, tag, targetRatio, stateLatch) {
   if (stateLatch.tryNativeExport) {
     try {
-      const dlPromise = page.waitForEvent('download', { timeout: 8000 });
+      const dlPromise = page.waitForEvent('download', { timeout: 10000 });
       const triggered = await page.evaluate(() => {
         const seen = new Set();
         const queue = [];
@@ -458,7 +399,6 @@ async function captureTheFakePngBuffer(page, tempDir, tag, targetRatio, stateLat
     }
   }
 
-  // Layer 2: Tangkap elemen komposisi Remotion yang rasionya paling mendekati targetRatio
   const targetHandle = await page.evaluateHandle((wantedRatio) => {
     const scope = document.querySelector('.preview-render-scope');
     if (!scope) return document.body;
@@ -562,10 +502,36 @@ async function renderCarouselViaTheFake(script, images, options) {
       deviceScaleFactor: 2,
       acceptDownloads: true,
     });
+
+    // Tangkap semua store Zustand saat bundel Next.js TheFake dievaluasi (`Object.assign(hook, api)`)
+    await context.addInitScript(() => {
+      window.__WACF_ZUSTAND_STORES__ = [];
+      const origAssign = Object.assign;
+      Object.assign = function patchedAssign(target, ...sources) {
+        const res = origAssign.call(this, target, ...sources);
+        try {
+          if (res && typeof res.getState === 'function' && typeof res.setState === 'function' && typeof res.subscribe === 'function') {
+            if (!window.__WACF_ZUSTAND_STORES__.includes(res)) {
+              window.__WACF_ZUSTAND_STORES__.push(res);
+            }
+          }
+        } catch (_) {}
+        return res;
+      };
+      try {
+        localStorage.setItem('thefake:feedback-intro:v1', 'seen');
+        localStorage.setItem('thefake:feedback-prompt:v1', JSON.stringify({ responded: true }));
+        localStorage.setItem('thefake:first-visit-control-hint:v4', '1');
+        localStorage.setItem('thefake:dark-mode-hint:v1', '1');
+        localStorage.setItem('thefake:export-nudge:v1', '1');
+        localStorage.setItem('thefake:message-tap-hint:v1', '1');
+      } catch (_) {}
+    });
+
     const page = await context.newPage();
     await page.goto(THEFAKE_EDITOR_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.waitForSelector('.preview-render-scope', { timeout: 30000 });
-    await page.waitForTimeout(2200);
+    await page.waitForTimeout(2600);
 
     const allSlides = (script && script.slides) || [];
     for (let i = 0; i < allSlides.length; i++) {
@@ -599,6 +565,10 @@ async function renderCarouselViaTheFake(script, images, options) {
           source_dim: `${norm.sourceWidth}x${norm.sourceHeight}`,
           bytes: norm.buffer.length,
           inject: inj.method,
+          os: inj.os,
+          dark: inj.darkMode,
+          fmt: inj.shareFormat,
+          msgs: inj.msgCount,
           capture: cap.captureMethod,
           ms: Date.now() - t0,
         });
