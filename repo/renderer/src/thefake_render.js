@@ -940,8 +940,14 @@ async function buildDualSlidesFromBase916(pngBuffer, format, mode45) {
   const srcW = meta.width || 1080;
   const srcH = meta.height || 1920;
 
+  // Pangkas 4px tepi subpiksel luar kanvas editor agar kolom paling kanan bebas 1px garis putih latar editor (1920-400=1520px)!
+  const pad = (srcW > 600 && srcH > 900) ? 4 : 0;
+  const cleanInput = pad > 0
+    ? await sharp(pngBuffer).extract({ left: pad, top: pad, width: srcW - pad * 2, height: srcH - pad * 2 }).png().toBuffer()
+    : pngBuffer;
+
   // 1) Master 9:16 (1080x1920)
-  const master916Png = await sharp(pngBuffer)
+  const master916Png = await sharp(cleanInput)
     .resize({ width: 1080, height: 1920, fit: 'cover', position: 'center', kernel: sharp.kernel.lanczos3 })
     .png()
     .toBuffer();
