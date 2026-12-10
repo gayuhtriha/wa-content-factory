@@ -210,6 +210,51 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
                 if s_idx == 1 and not c_msgs and cm.get("type") == "date_divider":
                     continue
                 c_msgs.append(cm)
+
+            # Pecah bubble teks panjang secara natural bila slide memiliki < 4 bubble non-divider (aturan Bubble Splitting WA)
+            def _countable(ms: list[dict[str, Any]]) -> int:
+                return sum(1 for x in ms if x.get("type") != "date_divider")
+
+            split_guard = 0
+            while _countable(c_msgs) < 4 and split_guard < 4:
+                split_guard += 1
+                best_idx = -1
+                best_len = 0
+                for idx_b, mb in enumerate(c_msgs):
+                    if mb.get("type") == "text" and isinstance(mb.get("content"), str):
+                        ct = mb["content"].strip()
+                        if not ct.startswith("*") and len(ct.split()) >= 4 and len(ct) > best_len:
+                            best_len = len(ct)
+                            best_idx = idx_b
+                if best_idx == -1:
+                    break
+                orig = c_msgs[best_idx]
+                words = orig["content"].strip().split()
+                mid = max(2, len(words) // 2)
+                # Cari titik jeda klausa alami dekat tengah
+                for k_off in (0, -1, 1, -2, 2):
+                    cand = mid + k_off
+                    if 1 <= cand < len(words):
+                        prev_w = words[cand - 1]
+                        curr_w = words[cand].lower()
+                        if prev_w.endswith((",", "?", "!")) or curr_w in ("tp", "tapi", "trs", "terus", "pdhl", "padahal", "soalnya", "dan", "kok", "cuma"):
+                            mid = cand
+                            break
+                part1 = " ".join(words[:mid]).rstrip(",")
+                part2 = " ".join(words[mid:]).strip()
+                if not part1 or not part2:
+                    break
+                orig["content"] = part1
+                new_b = {
+                    "id": f"m{msg_counter}",
+                    "type": "text",
+                    "sender": orig.get("sender", "me"),
+                    "content": part2,
+                    "timestamp": orig.get("timestamp", "23:10"),
+                }
+                msg_counter += 1
+                c_msgs.insert(best_idx + 1, new_b)
+
             csl["messages"] = c_msgs
 
             if isinstance(csl.get("status_bar"), dict):
