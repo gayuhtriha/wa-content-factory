@@ -211,19 +211,29 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
                     continue
                 c_msgs.append(cm)
 
-            # Pecah bubble teks panjang secara natural bila slide memiliki < 4 bubble non-divider (aturan Bubble Splitting WA)
+            # Mode Continuous-Scroll v16.8.0: kunci ig_extension=False pada cerita baru agar urutan layar 9:16 & 4:5 100% menyambung utuh
+            is_legacy_story = story_code == "KAS-001" or bool((out.get("story_meta") or {}).get("legacy_fixture"))
+            if not is_legacy_story:
+                csl["ig_extension"] = False
+
+            # Pecah bubble teks panjang secara natural bila kepadatan slide belum memenuhi 1 layar smartphone 9:16 penuh bebas pengulangan
             def _countable(ms: list[dict[str, Any]]) -> int:
                 return sum(1 for x in ms if x.get("type") != "date_divider")
 
+            has_photo_in_slide = any(x.get("type") == "image" for x in c_msgs)
+            target_min_b = 4 if is_legacy_story else (5 if (s_idx == 1 or has_photo_in_slide) else 8)
             split_guard = 0
-            while _countable(c_msgs) < 4 and split_guard < 4:
+            while _countable(c_msgs) < target_min_b and split_guard < 6:
                 split_guard += 1
+                min_words_req = 2 if _countable(c_msgs) < 4 else 6
                 best_idx = -1
                 best_len = 0
                 for idx_b, mb in enumerate(c_msgs):
+                    if idx_b + 1 < len(c_msgs) and str(c_msgs[idx_b + 1].get("content") or "").strip().startswith("*"):
+                        continue
                     if mb.get("type") == "text" and isinstance(mb.get("content"), str):
                         ct = mb["content"].strip()
-                        if not ct.startswith("*") and len(ct.split()) >= 2 and len(ct) > best_len:
+                        if not ct.startswith("*") and len(ct.split()) >= min_words_req and len(ct) > best_len:
                             best_len = len(ct)
                             best_idx = idx_b
                 if best_idx == -1:
@@ -1111,7 +1121,7 @@ class WaContentFactoryDagRunner:
                     '    {"slide_number": 1, "status_bar": {"time": "22:12", "battery_percent": 44, "signal_bars": 4, "network": "4G"}, '
                     '"overlay_text": {"position": "top_banner", "text": "hook <= 12 kata"} | null, '
                     '"contains_reveal": false, "ig_extension": false, '
-                    '"messages": [5-7 pesan pendek natural agar layar WA padat realistis; tiap pesan WAJIB punya "id" unik mis. "m1", "type" ("text"|"image"|"deleted"|"missed_call"|"voice_note"|"date_divider"), '
+                    '"messages": [KEPADATAN LAYAR PENUH 9:16 BEBAS PENGULANGAN: khusus slide 1 (karena sudah diawali conversation_history) dan slide yang memuat foto image isi 5-7 bubble, sedangkan SELURUH slide teks lainnya (slide 2..N) WAJIB isi 8-10 bubble pendek natural bergaya bubble-splitting WA asli (pecah 1 giliran bicara menjadi 2-4 bubble pendek beruntun, total 72-88 bubble di seluruh episode!) agar tiap layar 100% berisi chat baru mulai tepat dari potongan bawah slide sebelumnya TANPA ruang kosong bawah dan TANPA mengulang chat slide sebelumnya; tiap pesan WAJIB punya "id" unik mis. "m1", "type" ("text"|"image"|"deleted"|"missed_call"|"voice_note"|"date_divider"), '
                     '"sender" ("me"|"them", kecuali date_divider), "timestamp" ("HH:MM"), "reply_to": null atau {"target_id":"...","preview_sender":"...","preview_text":"..."}; '
                     'khusus sender="me" tipe selain missed_call isi "read_status":"read"|"delivered"; khusus missed_call DILARANG ada read_status dan wajib ada "call_type":"voice"|"video" & "label":"Panggilan suara tak terjawab"; '
                     'khusus deleted "content" wajib "Pesan ini telah dihapus"; khusus image wajib ada "image_id", "image_brief_id" (deskripsi adegan murni tanpa kata kunci prompt), "caption"; '
@@ -1119,7 +1129,7 @@ class WaContentFactoryDagRunner:
                     "  ]\n"
                     "}\n"
                     + photo_instruction
-                    + "Pastikan: 8-11 slide inti (boleh +1 slide ig_extension:true di tengah), "
+                    + "Pastikan: 9-10 slide inti dengan ig_extension: false pada SEMUA slide (agar urutan scroll TikTok, Telegram, dan IG 100% menyambung utuh), "
                     "tepat 1-2 typo organik dikoreksi bubble '*koreksi' tepat di bawahnya, minimal 1-2 reply_to valid, "
                     "overlay_text di slide 1 (top_banner, <=12 kata) dan slide inti terakhir (bottom_banner, CTA konkret) serta slide lainnya overlay_text: null, "
                     "dan slide inti terakhir WAJIB contains_reveal: true (ig_extension: false)."
@@ -1452,6 +1462,17 @@ class WaContentFactoryDagRunner:
                 model_id=str(render_info.get("engine")),
                 duration_ms=int((time.time() - t0) * 1000),
             )
+            # Sinkronkan pembagian slide hasil Zero-Repetition Viewport Seam Pager (story_render_dir/script.json)
+            reflowed_script_file = story_render_dir / "script.json"
+            if reflowed_script_file.is_file():
+                try:
+                    reflowed_obj = json.loads(reflowed_script_file.read_text(encoding="utf-8"))
+                    if isinstance(reflowed_obj.get("slides"), list) and reflowed_obj["slides"]:
+                        approved_script = reflowed_obj
+                        script_path.write_text(json.dumps(approved_script, ensure_ascii=False, indent=2), encoding="utf-8")
+                        self.repo.update_story(story_uuid, {"script_json": approved_script})
+                except Exception:
+                    pass
             self.repo.update_story(story_uuid, {"status": "rendered"})
 
             # Node 10: tool-visual-qc (Anchor A3 biner 100.0)
@@ -1744,6 +1765,16 @@ class WaContentFactoryDagRunner:
             script=approved_script, script_path=script_path, images_map=render_payload,
             output_root=render_out_root, fmt="jpeg", dry_run=False, allow_pil_fallback=False, env_path=self.settings.env_path,
         )
+        reflowed_resume_file = story_render_dir / "script.json"
+        if reflowed_resume_file.is_file():
+            try:
+                reflowed_res_obj = json.loads(reflowed_resume_file.read_text(encoding="utf-8"))
+                if isinstance(reflowed_res_obj.get("slides"), list) and reflowed_res_obj["slides"]:
+                    approved_script = reflowed_res_obj
+                    script_path.write_text(json.dumps(approved_script, ensure_ascii=False, indent=2), encoding="utf-8")
+                    self.repo.update_story(story_uuid, {"script_json": approved_script})
+            except Exception:
+                pass
         self.repo.log_agent_run(
             story_uuid=story_uuid, story_code=story_code, agent_name="renderer-archivist",
             step_status="completed", input_summary=f"Resume render ({render_info.get('engine')})",

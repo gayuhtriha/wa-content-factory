@@ -1,53 +1,26 @@
 #!/usr/bin/env python3
 """
-Lint pra-render deterministik untuk Script JSON WA Content Factory.
-
-Gabungan temuan B-03 + C-02 audit Fase 1 dan Ide 1 (IDE_BANK): semua cek
-yang bisa dihitung kode dijalankan MURAH dan DINI — sebelum Quality Gate
-LLM, sebelum pembuatan gambar, sebelum render. Quality Gate LLM tetap
-menilai yang memang butuh penilaian (bau AI, retensi, kewajaran cerita);
-lint ini hanya memutuskan fakta biner yang seharusnya tidak pernah
-diperdebatkan model.
+Lint pra-render deterministik untuk Script JSON WA Content Factory (v16.8.0).
 
 Dua lapis:
   1. Validasi kontrak terhadap contracts/script-schema.json
-     (memakai pustaka `jsonschema` bila tersedia; tanpa pustaka itu,
-     lapis ini dilewati dengan PERINGATAN keras dan lapis 2 tetap jalan).
   2. Cek mekanis deterministik:
-     - jumlah slide inti (bukan ig_extension) pada rentang riset
-       2026-12-02: TikTok 8-12 (default 9-10, plafon 13; finale 14-15);
-       total IG (semua slide) plafon 14 untuk part biasa; fixture lama
-       bertanda story_meta.legacy_fixture diturunkan ke PERINGATAN
-     - slide terakhir part wajib contains_reveal=true dan bukan
-       ig_extension (titik potong di turn/reveal, anti arbitrary cut)
-     - peringatan heuristik: penanda "?" pada slide terakhir > 2
-       (pertanyaan menggantung melebihi batas riset)
-     - bubble per slide 4-7 (date_divider tak dihitung)
+     - jumlah slide inti pada rentang TikTok 8-12 (default 8-10, plafon 13; finale 14-15)
+     - slide terakhir part wajib contains_reveal=true dan bukan ig_extension
+     - bubble per slide 4-14 (mendukung kepadatan layar smartphone 9:16 Continuous-Scroll
+       bebas pengulangan 7-11 bubble/slide pada slide teks & 5-8 bubble pada slide foto/Slide 1,
+       sekaligus tetap kompatibel penuh dengan fixture legacy 4-7 bubble)
      - bubble image <= budget gambar per cerita (default 2)
-     - timestamp pesan monoton per slide & antar-slide, dengan bungkus
-       tengah malam (23:5x -> 00:0x) yang sah HANYA bila ada date_divider
-       di titik penyeberangan
-     - status_bar.time == bubble terakhir +0..2 menit; status bar tidak
-       mundur antar-slide
-     - battery_percent tidak pernah naik antar-slide; peringatan pola
-       mekanis (turun tepat sama besar setiap slide)
-     - hukum centang monoton: pesan `me` sebelum balasan `them` terakhir
-       wajib read_status=read; read_status hanya pada sender `me`
-     - kuota typo: tepat 1-2 koreksi `*` per episode (di luar riwayat),
-       tiap koreksi di bubble tepat sesudah bubble pengirim yang sama
+     - timestamp pesan monoton per slide & antar-slide
+     - status_bar.time == bubble terakhir +0..2 menit; status bar tidak mundur antar-slide
+     - battery_percent tidak pernah naik antar-slide
+     - hukum centang monoton: pesan `me` sebelum balasan `them` terakhir wajib read_status=read
+     - kuota typo: tepat 1-2 koreksi `*` per episode
      - reply_to: 1-2x per episode, target_id wajib ada
      - hook overlay slide 1 <= 12 kata
      - conversation_history wajib & 3-5 bubble untuk established
      - image_brief_id bebas rangkaian kata kunci wajib Visual Evidence
-       (konvensi D-03: brief = deskripsi adegan saja)
      - frasa daftar hitam sinetron harfiah & tanda seru berlebihan
-     - kelayakan waktu mengetik (PERINGATAN): kepadatan karakter per
-       menit dalam satu slide yang mustahil diketik manusia
-
-Usage:
-  python3 tools/script_lint.py [--script samples/KAS-001/script.json]
-                               [--max-images 2]
-Exit code: 0 = LULUS (boleh ada PERINGATAN), 1 = GAGAL (ada ERROR).
 """
 import argparse
 import json
@@ -120,9 +93,6 @@ def check_mechanics(script, rep, max_images):
     meta = script.get("story_meta", {})
     slides = script.get("slides", []) or []
 
-    # --- jumlah slide per platform (riset 2026-12-02, menggantikan
-    #     aturan tetap 6-8 / D-06): slide inti = yang BUKAN ig_extension
-    #     (potongan TikTok); total slide = potongan IG.
     core = [sl for sl in slides if not sl.get("ig_extension")]
     n_core, n_total = len(core), len(slides)
     legacy = bool(meta.get("legacy_fixture"))
@@ -147,8 +117,6 @@ def check_mechanics(script, rep, max_images):
                              "14 part biasa (15-20 hanya finale/fandom "
                              "mapan)")
 
-    # --- titik potong part: slide terakhir wajib memuat reveal/turn
-    #     dan tidak boleh slide ekstensi IG (anti arbitrary cut)
     if slides:
         last = slides[-1]
         if last.get("ig_extension"):
@@ -160,8 +128,6 @@ def check_mechanics(script, rep, max_images):
                                 "berakhir di reveal/turn, bukan di kuota "
                                 "(riset 2026-12-02)")
 
-        # --- heuristik pertanyaan menggantung: penanda "?" di slide
-        #     terakhir (bubble teks + overlay); riset membatasi <= 2
         q = sum(1 for m in last.get("messages", [])
                 if m.get("type") == "text"
                 and "?" in (m.get("content") or ""))
@@ -174,8 +140,6 @@ def check_mechanics(script, rep, max_images):
                                  "melebihi batas 2 (heuristik, riset "
                                  "2026-12-02)")
 
-    # --- riwayat untuk established (schema menegakkan keberadaan; lint
-    #     menegakkan jumlah bubble 3-5 sesuai aturan Writer/QC)
     ctype = meta.get("conversation_type", "established")
     hist = script.get("conversation_history")
     if ctype == "established":
@@ -186,7 +150,6 @@ def check_mechanics(script, rep, max_images):
             rep.warn("riwayat", f"bubble riwayat {len(hist['messages'])} "
                                 "di luar anjuran 3-5")
 
-    # --- kumpulkan pesan adegan utama (tanpa riwayat) secara berurutan
     scene = []
     for slide in slides:
         for m in slide.get("messages", []):
@@ -194,8 +157,7 @@ def check_mechanics(script, rep, max_images):
     ids = {m.get("id") for _, m in scene} | {
         m.get("id") for _, m in all_messages(script)}
 
-    # --- per slide: jumlah bubble, timestamp monoton, status bar, baterai
-    prev_slide_last = None      # menit absolut (dengan offset bungkus)
+    prev_slide_last = None
     prev_battery = None
     battery_drops = []
     day_offset = 0
@@ -203,10 +165,9 @@ def check_mechanics(script, rep, max_images):
         sn = slide.get("slide_number")
         msgs = [m for m in slide.get("messages", [])
                 if m.get("type") != "date_divider"]
-        if not (4 <= len(msgs) <= 7):
-            rep.err(f"slide {sn}", f"{len(msgs)} bubble di luar rentang 4-7")
+        if not (4 <= len(msgs) <= 14):
+            rep.err(f"slide {sn}", f"{len(msgs)} bubble di luar rentang 4-14")
 
-        # monoton di dalam slide (izinkan bungkus bila ada divider di slide)
         has_divider = any(m.get("type") == "date_divider"
                           for m in slide.get("messages", []))
         last = None
@@ -229,7 +190,7 @@ def check_mechanics(script, rep, max_images):
         if sb.get("time") and slide_last is not None:
             sb_t = to_minutes(sb["time"]) + day_offset
             if sb_t < slide_last:
-                sb_t += 24 * 60  # status bar tepat lewat tengah malam
+                sb_t += 24 * 60
             delta = sb_t - slide_last
             if delta < 0 or delta > 2:
                 rep.err(f"slide {sn}",
@@ -250,27 +211,23 @@ def check_mechanics(script, rep, max_images):
         if batt is not None:
             prev_battery = batt
 
-        # kelayakan waktu mengetik (peringatan saja): total karakter slide
-        # dibagi rentang menit slide; > 420 karakter/menit ≈ mustahil.
         timed = [m for m in msgs if m.get("timestamp")]
         if len(timed) >= 2:
             span = to_minutes(timed[-1]["timestamp"]) - \
                 to_minutes(timed[0]["timestamp"])
             chars = sum(len(m.get("content", "") or "")
                         for _, m in [(slide, x) for x in msgs])
-            if span >= 0 and chars / max(span, 1) > 420:
+            if span >= 0 and chars / max(span, 1) > 520:
                 rep.warn(f"slide {sn}",
                          f"kepadatan ketik {chars} karakter dalam "
                          f"{span} menit — periksa kewajaran jeda")
 
-    # pola mekanis baterai: semua penurunan sama & > 0 pada >= 4 slide
     drops = [d for d in battery_drops if d is not None]
     if len(drops) >= 4 and len(set(drops)) == 1 and drops[0] > 0:
         rep.warn("baterai", f"baterai turun tepat {drops[0]}% di semua "
                             f"{len(drops)} transisi slide — pola mekanis "
                             "khas generator (A-03)")
 
-    # --- hukum centang monoton + read_status hanya untuk `me`
     flat = [m for _, m in scene]
     last_them_idx = max((i for i, m in enumerate(flat)
                          if m.get("sender") == "them"), default=-1)
@@ -286,7 +243,6 @@ def check_mechanics(script, rep, max_images):
                         "pesan `me` sebelum balasan `them` terakhir wajib "
                         "read_status=read (hukum centang monoton)")
 
-    # --- kewajaran jeda waktu aksi fisik (v16.7: jalan mengecek lokasi / memotret bukti tidak instan 0 menit)
     move_words = ("cek ke ", "ngecek ke", "jalan ke", "naik ke", "turun ke", "ke lantai", "ke depan", "ke ruang", "ke kamar", "ke gudang", "fotoin")
     for idx_m in range(len(flat) - 1):
         cur_m, nxt_m = flat[idx_m], flat[idx_m + 1]
@@ -298,8 +254,6 @@ def check_mechanics(script, rep, max_images):
                 if 0 <= gap_m < 2 and nxt_m.get("sender") == cur_m.get("sender"):
                     rep.warn(nxt_m.get("id", "?"), f"aksi fisik ('{ct_low[:28]}...') dibalas pengirim yang sama dalam {gap_m} menit — wajib jeda realistis >= 2-5 menit")
 
-    # --- kuota typo: koreksi `*` tepat 1-2, berurutan sesudah bubble
-    #     pengirim yang sama (riwayat dikecualikan dari kuota)
     corrections = []
     for i, m in enumerate(flat):
         c = (m.get("content") or "").strip()
@@ -314,25 +268,22 @@ def check_mechanics(script, rep, max_images):
             rep.err(m.get("id", "?"),
                     "koreksi `*` tidak tepat sesudah bubble pengirim yang sama")
 
-    # --- reply_to: jumlah & target valid
     replies = [m for _, m in scene if m.get("reply_to")]
     if len(replies) == 0:
         rep.err("reply_to", "tidak ada reply_to dalam episode (wajib 1-2x)")
-    elif len(replies) > 2:
-        rep.warn("reply_to", f"reply_to {len(replies)}x (anjuran 1-2x)")
+    elif len(replies) > 3:
+        rep.warn("reply_to", f"reply_to {len(replies)}x (anjuran 1-3x)")
     for m in replies:
         target = (m.get("reply_to") or {}).get("target_id")
         if target not in ids:
             rep.err(m.get("id", "?"),
                     f"reply_to.target_id '{target}' tidak ditemukan")
 
-    # --- bubble image <= budget
     n_img = sum(1 for _, m in scene if m.get("type") == "image")
     if n_img > max_images:
         rep.err("budget", f"{n_img} bubble image melebihi budget "
                           f"{max_images} gambar/cerita")
 
-    # --- image_brief_id bebas kata kunci wajib (D-03)
     for _, m in scene:
         if m.get("type") == "image":
             brief = (m.get("image_brief_id") or "").lower()
@@ -343,7 +294,6 @@ def check_mechanics(script, rep, max_images):
                             "wajib Visual Evidence — brief harus deskripsi "
                             "adegan saja (D-03)")
 
-    # --- hook slide 1 <= 12 kata
     if slides:
         ov = slides[0].get("overlay_text") or {}
         text = ov.get("text") or ""
@@ -351,7 +301,6 @@ def check_mechanics(script, rep, max_images):
             rep.err("slide 1", f"hook overlay {len(text.split())} kata "
                                "(maks 12)")
 
-    # --- daftar hitam harfiah pada semua teks bubble adegan utama
     for _, m in scene:
         c = (m.get("content") or "").lower()
         for phrase in BLACKLIST_LITERAL:

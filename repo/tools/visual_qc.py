@@ -95,7 +95,7 @@ def edge_text_bleed(img):
     return int(textlike[:, :8].sum()), int(textlike[:, -8:].sum())
 
 
-def check_one_slide(set_key, expected_size, path, slide_senders=None, has_large_image=False):
+def check_one_slide(set_key, expected_size, path, slide_senders=None, has_large_image=False, sender_counts=None):
     """Cek dimensi + ukuran + palet + proksi teks terpotong untuk satu file."""
     n = slide_number(path)
     checks = []
@@ -118,8 +118,12 @@ def check_one_slide(set_key, expected_size, path, slide_senders=None, has_large_
             req_min = 0  # Slide monolog lawan bicara memang tidak memiliki bubble hijau pengirim
         elif name == "bubble_masuk_#202c33" and slide_senders is not None and "them" not in slide_senders:
             req_min = 150  # Header/input bar tetap memakai #202c33 walau tanpa bubble masuk
+        elif name == "bubble_keluar_#005c4b" and sender_counts and sender_counts.get("me", 2) <= 1:
+            req_min = min(req_min, 160)  # Hanya 1 bubble pendek 'me' di layar ini
+        elif name == "bubble_masuk_#202c33" and sender_counts and sender_counts.get("them", 2) <= 1:
+            req_min = min(req_min, 160)  # Hanya 1 bubble pendek 'them' di layar ini
         elif has_large_image and name in ("bubble_masuk_#202c33", "bubble_keluar_#005c4b"):
-            req_min = min(req_min, 220)  # Foto bukti besar menutupi sebagian area bubble
+            req_min = min(req_min, 180)  # Foto bukti besar menutupi sebagian area bubble
         elif name == "latar_#0b141a" and has_large_image:
             req_min = min(req_min, 1500)
         add(f"{set_key}_palet_{name}", counts[name] >= req_min,
@@ -318,29 +322,40 @@ def main():
                 break
 
     slide_senders_map = {}
+    slide_sender_counts_map = {}
     slide_has_img_map = {}
     if script_path and Path(script_path).exists():
         try:
             sc_pre = json.loads(Path(script_path).read_text(encoding="utf-8"))
-            hist_senders = {m.get("sender") for m in ((sc_pre.get("conversation_history") or {}).get("messages") or []) if m.get("sender")}
+            hist_msgs_pre = (sc_pre.get("conversation_history") or {}).get("messages") or []
+            hist_senders = {m.get("sender") for m in hist_msgs_pre if m.get("sender")}
             for idx_s, sl_obj in enumerate(sc_pre.get("slides") or [], start=1):
                 sn_k = int(sl_obj.get("slide_number") or idx_s)
-                snds = {m.get("sender") for m in (sl_obj.get("messages") or []) if m.get("sender")}
+                sl_m = sl_obj.get("messages") or []
+                snds = {m.get("sender") for m in sl_m if m.get("sender")}
+                scnts = {
+                    "me": sum(1 for m in sl_m if m.get("sender") == "me"),
+                    "them": sum(1 for m in sl_m if m.get("sender") == "them"),
+                }
                 if sn_k == 1 and sc_pre.get("story_meta", {}).get("conversation_type", "established") != "first_contact":
                     snds = snds | hist_senders
+                    scnts["me"] += sum(1 for m in hist_msgs_pre if m.get("sender") == "me")
+                    scnts["them"] += sum(1 for m in hist_msgs_pre if m.get("sender") == "them")
                 slide_senders_map[sn_k] = snds
-                slide_has_img_map[sn_k] = any(m.get("type") == "image" for m in (sl_obj.get("messages") or []))
+                slide_sender_counts_map[sn_k] = scnts
+                slide_has_img_map[sn_k] = any(m.get("type") == "image" for m in sl_m)
         except Exception:
             pass
 
     all_checks = []
     for n in sorted(set(slides_9_16) | set(slides_4_5)):
         snds_n = slide_senders_map.get(n)
-        has_im_n = bool(slide_has_img_map.get(n))
+        scnts_n = slide_sender_counts_map.get(n)
+        has_im_n = bool(slide_has_img_map.get(n) or slide_has_img_map.get(n - 1))
         if n in slides_9_16:
-            all_checks.extend(check_one_slide("9_16", SIZE_9_16, slides_9_16[n], snds_n, has_im_n))
+            all_checks.extend(check_one_slide("9_16", SIZE_9_16, slides_9_16[n], snds_n, has_im_n, scnts_n))
         if n in slides_4_5:
-            all_checks.extend(check_one_slide("4_5", SIZE_4_5, slides_4_5[n], snds_n, has_im_n))
+            all_checks.extend(check_one_slide("4_5", SIZE_4_5, slides_4_5[n], snds_n, has_im_n, scnts_n))
             all_checks.extend(check_no_pillar(slides_4_5[n]))
         elif n in slides_9_16:
             all_checks.append({

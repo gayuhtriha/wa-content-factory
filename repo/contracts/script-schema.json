@@ -268,7 +268,7 @@
           "type": "boolean"
         },
         "messages": {
-          "description": "4-7 bubble per slide (aturan Chat Writer/Quality Gate); date_divider tidak dihitung sebagai bubble.",
+          "description": "4-14 bubble per slide (5-8 pada Slide 1 / slide foto bukti, 8-11 pada slide teks Continuous-Scroll bebas pengulangan); date_divider tidak dihitung sebagai bubble.",
           "items": {
             "$ref": "#/$defs/message"
           },

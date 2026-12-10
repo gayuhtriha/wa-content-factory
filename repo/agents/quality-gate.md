@@ -80,7 +80,7 @@ slide). Skor komponen tanpa alasan yang bisa ditunjuk = tidak sah.
 sampai kepadamu, `tools/script_lint.py` sudah menegakkan secara
 deterministik: validasi kontrak, jumlah slide inti 8–12 (rentang riset
 2026-12-02; ekstensi IG terpisah), slide terakhir bertanda
-`contains_reveal`, bubble 4–7/slide, monoton timestamp & status bar,
+`contains_reveal`, bubble 4–14/slide (5–11 untuk layar penuh Continuous-Scroll bebas pengulangan), monoton timestamp & status bar,
 baterai tak pernah naik, hukum centang monoton, kuota typo, target
 reply_to, hook <= 12 kata, dan frasa hitam harfiah. Bila lint GAGAL,
 script tidak sampai kepadamu sama sekali — jangan menghabiskan
@@ -91,7 +91,7 @@ sisanya yang memang butuh penilaian.
 - `status_bar.time` tiap slide sama atau 1–2 menit lebih maju dari bubble
   terakhir slide itu; tidak pernah mundur antar-slide.
 - `battery_percent` logis antar-slide.
-- **4–7 bubble per slide**; tidak ada slide kosong atau kepadatan berlebih.
+- **5–11 bubble per slide (toleransi lint 4–14)**; kepadatan 8–10 bubble pendek per slide teks sangat dianjurkan agar mode Continuous-Scroll bebas pengulangan tidak menyisakan ruang kosong bawah dan tidak mengulang bubble slide sebelumnya.
 - Timestamp pesan di dalam slide urut dan konsisten dengan status bar.
 - **Centang monoton:** setiap pesan `me` yang posisinya sebelum balasan
   `them` terakhir WAJIB `read`; `delivered`/`sent` hanya boleh muncul

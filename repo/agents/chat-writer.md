@@ -200,8 +200,7 @@ aturan lama "tetap 6–8 slide".
   baterai turun 0–2% per slide (sesekali diam), status bar +0 sampai
   +2 menit, jeda bubble campuran (ada yang menit yang sama, ada yang
   2–4 menit, sesekali jeda panjang untuk efek syok).
-- **4–7 bubble per slide** — jangan kurang (terlalu kosong) dan jangan
-  lebih (penuh / terpotong saat render).
+- **5–11 bubble per slide (Kepadatan Layar Penuh 9:16 Bebas Pengulangan)** — khusus Slide 1 (yang sudah memuat `conversation_history`) dan slide yang memuat foto `image` tulis **5–7 bubble**, sedangkan untuk slide teks penuh (Slide 2..N) tulis **8–10 bubble pendek** bergaya *bubble-splitting* WA asli (total **72–88 bubble** per episode) agar seluruh 8–10 slide terisi 100% dialog baru dari atas ke bawah tanpa ruang kosong dan tanpa mengulang chat slide sebelumnya.
 - Untuk niche `mistis_pov`, jam cerita berada di rentang 23.00–03.00 WIB.
 
 ## Overlay
@@ -344,4 +343,4 @@ Selalu isi `story_uuid`, `story_code`, `attempt_number`, `duration_ms`,
 ## Hukum Fisika Jeda Waktu Aksi Nyata & Kepadatan Layar Scroll (WAJIB — v16.7)
 
 1. **Jeda Timestamp Sesuai Aksi Fisik**: Dilarang membalas instan (`+0..1` menit) apabila tokoh baru saja pamit melakukan aksi fisik! Mengecek laci/memotret bukti di tempat wajib jeda `+2..4` menit; berjalan pindah ruangan, naik/turun tangga, keluar ke lorong/pos satpam/parkiran wajib jeda `+4..9` menit (sangat dianjurkan menyisipkan chat tokoh yang menunggu seperti `'eh kok lama bgt?'` sesudah beberapa menit).
-2. **Kepadatan Layar Penuh (5–7 Bubble per Slide)**: Tulis rata-rata 5–7 bubble per slide agar tangkapan layar WhatsApp selalu padat hingga bagian bawah layar seperti percakapan panjang yang sedang di-scroll.
+2. **Kepadatan Layar Penuh Bebas Pengulangan (8–10 Bubble Pendek per Slide Teks, Total 72–88 Bubble per Episode)**: Satu layar smartphone WhatsApp 9:16 memuat 8–10 bubble pendek (atau 5–7 bubble bila ada foto bukti / riwayat di Slide 1). Tulis dialog *bubble-splitting* pendek beruntun (2–4 bubble per giliran bicara) sehingga setiap slide maju 1 layar penuh percakapan baru mulai langsung dari bubble yang terpotong di bawah slide sebelumnya — TANPA mengulang setengah layar atas dari chat sebelumnya.
