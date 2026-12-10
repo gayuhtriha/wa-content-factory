@@ -58,6 +58,11 @@ from engine.self_improving import (  # noqa: E402
     emit_post_run_reflection,
 )
 from tools.brief_lint import validate_brief_dict  # noqa: E402
+from tools.evidence_photo_qa import (  # noqa: E402
+    AI_VETO_FLAGS,
+    build_anti_ai_repair_directive,
+    run_signal_forensics_qa,
+)
 from tools.env_loader import USER_AGENT, get_supabase_base_url  # noqa: E402
 
 
@@ -323,6 +328,188 @@ class WaContentFactoryDagRunner:
         )
         return cost_idr
 
+    def _enforce_anti_ai_evidence_qa_gate(
+        self,
+        *,
+        story_uuid: str,
+        story_code: str,
+        niche_val: str,
+        profile: str,
+        fx_rate: float,
+        approved_script: dict[str, Any],
+        evidence_map: dict[str, str],
+        camera_grades_map: dict[str, str],
+        story_work_dir: Path,
+        ve_charter: str,
+    ) -> tuple[bool, float, dict[str, Any]]:
+        """Gerbang Keras Anti-AI 2-Lapis untuk seluruh foto bukti chat (Lapis 1 Sinyal Optik + Lapis 2 Vision Forensik).
+
+        - Mengaudit setiap foto bukti pada `evidence_map` (ambang keras >= 85 DAN 0 red-flag AI).
+        - Bila terdeteksi bau AI (mis. GIBBERISH_AI_TEXT, PLASTIC_SKIN_OR_CGI_SURFACE, FAKE_DSLR_SHALLOW_BOKEH,
+          ANATOMY_OR_OBJECT_MUTATION), otomatis membedah ulang prompt kamera + mengganti seed dan meregenerasi
+          hingga maksimal 3 percobaan total.
+        - Bila tetap gagal sesudah 3 percobaan, cerita DIBLOKIR ke `failed_dlq` (`FAILED_DLQ_IMAGE_AI_QA`)
+          sehingga foto bau AI TIDAK PERNAH lolos ke tahap render maupun Human Gate Telegram.
+        """
+        extra_cost_idr = 0.0
+        msg_meta_by_id: dict[str, tuple[dict[str, Any], str]] = {}
+        for sl in approved_script.get("slides") or []:
+            sl_msgs = sl.get("messages") or []
+            sl_ctx = " | ".join(
+                f"{x.get('sender', '')}: {x.get('content') or x.get('caption') or ''}"
+                for x in sl_msgs if isinstance(x, dict)
+            )
+            for m in sl_msgs:
+                if isinstance(m, dict) and m.get("type") == "image" and m.get("image_id"):
+                    msg_meta_by_id[str(m["image_id"])] = (m, sl_ctx)
+
+        per_image_reports: dict[str, Any] = {}
+        min_final_score = 100
+        va_model_cls = resolve_agent_model_class("visual-authenticity-qc", profile)
+
+        for img_id, img_path_str in list(evidence_map.items()):
+            img_path = Path(img_path_str)
+            im_obj, sl_ctx = msg_meta_by_id.get(img_id, ({"image_brief_id": ""}, ""))
+            scene_brief = str(im_obj.get("image_brief_id") or "")
+            cam_grade = str(camera_grades_map.get(img_id) or "clear_handheld")
+
+            photo_approved = False
+            last_report: dict[str, Any] = {}
+
+            for qa_attempt in range(1, 4):
+                sig_qa = run_signal_forensics_qa(img_path, camera_grade=cam_grade)
+                vis_res = self.llm.audit_photo_anti_ai_forensics(
+                    image_path=img_path,
+                    scene_brief=scene_brief,
+                    surrounding_dialogue=sl_ctx,
+                    camera_grade=cam_grade,
+                    is_avatar=False,
+                    model_class=va_model_cls,
+                )
+                vparsed = vis_res.parsed_json or {}
+                v_flags = [str(f).upper() for f in (vparsed.get("ai_giveaways") or []) if str(f).strip()]
+                combined_flags = list(dict.fromkeys(list(sig_qa.get("flags") or []) + v_flags))
+                vis_score = int(vparsed.get("image_qc_score") or 0)
+                sig_score = int(sig_qa.get("signal_score") or 0)
+                eff_score = min(sig_score, vis_score)
+                verdict_ok = bool(vparsed.get("passed")) and str(vparsed.get("verdict") or "REAL_CAMERA_PASS").upper() != "AI_REJECTED"
+                photo_approved = (len(combined_flags) == 0) and verdict_ok and (eff_score >= 85)
+
+                last_report = {
+                    "attempt": qa_attempt,
+                    "passed": photo_approved,
+                    "effective_score": eff_score,
+                    "signal_score": sig_score,
+                    "vision_score": vis_score,
+                    "camera_grade": cam_grade,
+                    "flags": combined_flags,
+                    "breakdown": vparsed.get("breakdown") or {},
+                    "notes": str(vparsed.get("notes") or ""),
+                    "repair_instruction": str(vparsed.get("repair_instruction") or sig_qa.get("repair_hint") or ""),
+                }
+
+                extra_cost_idr += self._record_llm_step(
+                    story_uuid=story_uuid,
+                    story_code=story_code,
+                    agent_name="evidence-anti-ai-qa",
+                    res=vis_res,
+                    fx_rate=fx_rate,
+                    profile=profile,
+                    attempt=qa_attempt,
+                    input_summary=f"Audit Anti-AI {img_id} (try #{qa_attempt}, grade={cam_grade})",
+                    output_summary=json.dumps(
+                        {"passed": photo_approved, "score": eff_score, "flags": combined_flags},
+                        ensure_ascii=False,
+                    )[:380],
+                )
+                if not photo_approved:
+                    # Catat juga baris step_status=failed agar terlihat jelas di v_error_registry & Lapis S
+                    self.repo.log_agent_run(
+                        story_uuid=story_uuid,
+                        story_code=story_code,
+                        agent_name="evidence-anti-ai-qa:veto",
+                        step_status="failed",
+                        attempt_number=qa_attempt,
+                        input_summary=f"Veto foto bau AI {img_id} try #{qa_attempt}",
+                        output_summary=f"DITOLAK (skor={eff_score}, flags={combined_flags}): {last_report['repair_instruction'][:220]}",
+                        model_id=vis_res.model_id,
+                    )
+
+                if photo_approved:
+                    min_final_score = min(min_final_score, eff_score)
+                    per_image_reports[img_id] = last_report
+                    break
+
+                if qa_attempt < 3:
+                    repair_dir = build_anti_ai_repair_directive(combined_flags, last_report["repair_instruction"])
+                    re_plan = self.llm.plan_adaptive_camera_shot(
+                        scene_brief,
+                        surrounding_dialogue=sl_ctx,
+                        is_avatar=False,
+                        niche=niche_val,
+                        anti_ai_feedback=repair_dir,
+                    )
+                    cam_grade = re_plan["camera_grade"]
+                    camera_grades_map[img_id] = cam_grade
+                    re_prompt = (
+                        f"{ve_charter[:750]}\n\n"
+                        "Unedited 24mm Indonesian smartphone camera photo, deep depth of field (zero fake DSLR bokeh), "
+                        f"adaptive camera physics={cam_grade}, authentic physical textures. "
+                        f"ANTI-AI MANDATORY FIX: {repair_dir}\nScene: {re_plan['english_camera_scene']}"
+                    )
+                    regen_res = self.llm.generate_evidence_image(
+                        prompt=re_prompt,
+                        out_path=img_path,
+                        width=896,
+                        height=1152,
+                        is_avatar=False,
+                        seed_offset=qa_attempt,
+                    )
+                    extra_cost_idr += self._record_llm_step(
+                        story_uuid=story_uuid,
+                        story_code=story_code,
+                        agent_name="visual-evidence:anti-ai-regen",
+                        res=regen_res,
+                        fx_rate=fx_rate,
+                        profile=profile,
+                        attempt=qa_attempt + 1,
+                        input_summary=f"Regenerasi anti-AI {img_id} pass #{qa_attempt + 1} (grade={cam_grade})",
+                        output_summary=f"Foto bukti diregenerasi ({regen_res.model_id})",
+                    )
+
+            if not photo_approved:
+                per_image_reports[img_id] = last_report
+                summary_fail = {
+                    "score": last_report.get("effective_score", 0),
+                    "passed": False,
+                    "blocked_image_id": img_id,
+                    "flags": last_report.get("flags", []),
+                    "images": per_image_reports,
+                }
+                self.repo.merge_qc_note(story_uuid, "image_qc", summary_fail)
+                err_msg = (
+                    f"Diblokir Gerbang Anti-AI Foto Bukti ({img_id}) sesudah 3 percobaan: "
+                    f"skor={last_report.get('effective_score')}, flags={last_report.get('flags')}"
+                )
+                self.repo.update_story(story_uuid, {"status": "failed_dlq", "error_log": err_msg[:500]})
+                self.repo.send_agent_message(
+                    ref_id=story_code,
+                    from_agent="visual-authenticity-qc",
+                    to_agent="visual-evidence",
+                    msg_type="PEER_WARNING",
+                    topic="lapis-s:gag-vis:evidence_too_ai",
+                    body=err_msg,
+                )
+                return False, extra_cost_idr, summary_fail
+
+        summary_ok = {
+            "score": min_final_score if per_image_reports else 95,
+            "passed": True,
+            "images": per_image_reports,
+        }
+        self.repo.merge_qc_note(story_uuid, "image_qc", summary_ok)
+        return True, extra_cost_idr, summary_ok
+
     def _ensure_series_contact_avatar(
         self,
         *,
@@ -366,20 +553,42 @@ class WaContentFactoryDagRunner:
             "potret candid non-studio alami di lingkungan keseharian Indonesia (teras, kafe lokal, kantor, "
             "motor terparkir sore hari, atau aktivitas hobi kasual), pencahayaan alami tanpa polesan AI"
         )
-        av_plan = self.llm.plan_adaptive_camera_shot(raw_av_brief, is_avatar=True)
-        res = self.llm.generate_evidence_image(
-            prompt=f"Scene: {av_plan['english_camera_scene']}",
-            out_path=avatar_local,
-            width=768,
-            height=768,
-            is_avatar=True,
-        )
-        if not self.dry_run and not self.repo.is_offline and avatar_local.is_file():
-            try:
-                self.repo.upload_slide_asset(avatar_local, f"avatars/{safe_series}.jpg")
-            except Exception:
-                pass
-        return (str(avatar_local) if avatar_local.is_file() else None), res
+        av_feedback = ""
+        last_res: LlmCallResult | None = None
+        for av_try in range(2):
+            av_plan = self.llm.plan_adaptive_camera_shot(raw_av_brief, is_avatar=True, anti_ai_feedback=av_feedback)
+            last_res = self.llm.generate_evidence_image(
+                prompt=f"Scene: {av_plan['english_camera_scene']}",
+                out_path=avatar_local,
+                width=768,
+                height=768,
+                is_avatar=True,
+                seed_offset=av_try,
+            )
+            if not avatar_local.is_file():
+                continue
+            sig_qa = run_signal_forensics_qa(avatar_local, camera_grade="clear_handheld")
+            vis_res = self.llm.audit_photo_anti_ai_forensics(
+                image_path=avatar_local,
+                scene_brief=raw_av_brief,
+                camera_grade="clear_handheld",
+                is_avatar=True,
+                model_class=resolve_agent_model_class("visual-authenticity-qc", self.settings.model_profile),
+            )
+            vdata = vis_res.parsed_json or {}
+            vflags = list(sig_qa.get("flags") or []) + [str(f) for f in (vdata.get("ai_giveaways") or [])]
+            vscore = min(int(sig_qa.get("signal_score") or 0), int(vdata.get("image_qc_score") or 0))
+            if not vflags and bool(vdata.get("passed")) and vscore >= 82:
+                if not self.dry_run and not self.repo.is_offline:
+                    try:
+                        self.repo.upload_slide_asset(avatar_local, f"avatars/{safe_series}.jpg")
+                    except Exception:
+                        pass
+                return str(avatar_local), last_res
+            av_feedback = build_anti_ai_repair_directive(vflags, str(vdata.get("repair_instruction") or ""))
+            avatar_local.unlink(missing_ok=True)
+        # Bila sesudah 2x avatar masih terindikasi AI, gunakan siluet abu-abu resmi WhatsApp (anti wajah AI palsu!)
+        return None, last_res
 
     # ------------------------------------------------------------------ Circuit Breaker & Ops Guardian
     def run_ops_guardian_check(self) -> dict[str, Any]:
@@ -941,33 +1150,23 @@ class WaContentFactoryDagRunner:
         if isinstance((fe_res.parsed_json or {}).get("fact_book_json"), dict):
             self.repo.update_series_fact_book(series_row["id"], fe_res.parsed_json["fact_book_json"])
 
-        # Pra-render image_qc >= 85 khusus cerita bergambar (PK-RUTE-01)
+        # Gerbang Keras Anti-AI Foto Bukti Pra-Render (2-Lapis + Auto-Repair Regenerasi <= 3x)
         if evidence_map:
-            va_charter = self._read_agent_charter("visual-authenticity-qc")
-            inline_imgs = [("image/jpeg", Path(p).read_bytes()) for p in evidence_map.values() if Path(p).is_file()]
-            iqc_res = self.llm.generate_json(
-                model_class=resolve_agent_model_class("visual-authenticity-qc", profile),
-                system_prompt=va_charter,
-                user_prompt=(
-                    "[STAGE:IMAGE_PRE_QC]\nNilai keaslian foto bukti pra-render (ambang >= 85). "
-                    "Catatan: foto bukti merupakan jepretan kamera HP modern (jernih standar HP masa kini dengan sedikit directional handheld motion blur alami & JPEG q83 WhatsApp standar) sebelum ditempel ke bubble chat. "
-                    "Keluarkan JSON {'image_qc_score': int, 'passed': bool, 'notes': str}."
-                ),
-                inline_images=inline_imgs[:2],
-                temperature=0.1,
-            )
-            total_cost_idr += self._record_llm_step(
+            iqc_ok, iqc_cost, iqc_summary = self._enforce_anti_ai_evidence_qa_gate(
                 story_uuid=story_uuid,
                 story_code=story_code,
-                agent_name="visual-authenticity-qc:image-pre",
-                res=iqc_res,
-                fx_rate=fx_rate,
+                niche_val=niche_val,
                 profile=profile,
-                input_summary="Inspeksi pra-render foto bukti",
-                output_summary="image_qc dinilai",
+                fx_rate=fx_rate,
+                approved_script=approved_script,
+                evidence_map=evidence_map,
+                camera_grades_map=camera_grades_map,
+                story_work_dir=story_work_dir,
+                ve_charter=ve_charter,
             )
-            img_sc = int((iqc_res.parsed_json or {}).get("image_qc_score") or 90)
-            self.repo.merge_qc_note(story_uuid, "image_qc", {"score": img_sc, "passed": img_sc >= 85})
+            total_cost_idr += iqc_cost
+            if not iqc_ok:
+                return {"status": "FAILED_DLQ_IMAGE_AI_QA", "story_code": story_code, "image_qc": iqc_summary}
 
         # ---- Node 8, 9, 10 & 11: FAN-IN Renderer -> visual_qc.py (A3) -> Visual Authenticity QC (A5) ----
         final_visual_score = 0
@@ -1268,6 +1467,16 @@ class WaContentFactoryDagRunner:
                 res=img_res, fx_rate=fx_rate, profile=profile,
                 input_summary=f"visual-evidence:{img_id}:grade={cam_grade}", output_summary=f"Foto bukti siap ({img_res.model_id})",
             )
+
+        if evidence_map:
+            iqc_ok, iqc_cost, iqc_summary = self._enforce_anti_ai_evidence_qa_gate(
+                story_uuid=story_uuid, story_code=story_code, niche_val=niche_val, profile=profile,
+                fx_rate=fx_rate, approved_script=approved_script, evidence_map=evidence_map,
+                camera_grades_map=camera_grades_map, story_work_dir=story_work_dir, ve_charter=ve_charter,
+            )
+            total_cost_idr += iqc_cost
+            if not iqc_ok:
+                return {"status": "FAILED_DLQ_IMAGE_AI_QA", "story_code": story_code, "image_qc": iqc_summary}
 
         render_out_root = self.work_dir / "rendered"
         story_render_dir = render_out_root / f"{story_code}_Part{part_number}"

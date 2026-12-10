@@ -317,3 +317,10 @@ Catat ke `agent_run_logs` dengan `agent_name = 'Visual_Authenticity_QC_Agent'`:
 
 Selalu isi `story_uuid`, `story_code`, `attempt_number`, `duration_ms`,
 `cost_estimate_idr` bila tersedia. Jangan menulis kredensial ke log.
+
+## Gerbang Keras Anti-AI Foto Bukti Pra-Render (`v16.4.0` — `tools/evidence_photo_qa.py`)
+
+Setiap foto bukti chat maupun avatar wajib melewati **2 lapis QA Anti-AI** sebelum diizinkan masuk ke Renderer:
+1. **Lapis 1 — Sinyal Optik Deterministik (`run_signal_forensics_qa`)**: menolak gambar neon/oversaturasi CGI, permukaan licin plastik tanpa mikro-tekstur, dan *shallow bokeh* DSLR palsu ekstrem.
+2. **Lapis 2 — Auditor Vision Adversarial (`audit_photo_anti_ai_forensics`, ambang keras `>= 85`)**: menegakkan **8 Veto Merah Otomatis** (`GIBBERISH_AI_TEXT`, `ANATOMY_OR_OBJECT_MUTATION`, `PLASTIC_SKIN_OR_CGI_SURFACE`, `FAKE_STUDIO_OR_CINEMATIC_LIGHTING`, `EXPLICIT_MONSTER_OR_CARTOON_GHOST`, `NON_INDONESIAN_ARCHITECTURE_MISMATCH`, `HISTORICAL_ART_OR_WATERMARK`, `CONTEXT_MISMATCH`).
+3. **Auto-Repair & Blokir Keras**: foto yang ditolak otomatis dibedah ulang *prompt*-nya (mis. menjauhkan jarak kamera saat terkena `GIBBERISH_AI_TEXT` atau melepas tangan saat terkena `ANATOMY_OR_OBJECT_MUTATION`) dan diregenerasi dengan *seed* baru hingga 3 percobaan. Bila tetap bau AI pada percobaan ke-3, cerita diblokir ke `failed_dlq` (`FAILED_DLQ_IMAGE_AI_QA`) dan tidak pernah dikirim ke Telegram.

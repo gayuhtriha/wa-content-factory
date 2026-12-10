@@ -589,6 +589,7 @@ class GeminiRestGateway:
         surrounding_dialogue: str = "",
         is_avatar: bool = False,
         niche: str = "drama_detektif",
+        anti_ai_feedback: str = "",
     ) -> dict[str, str]:
         """Rancang prompt kamera HP 24mm hiper-realistis bahasa Inggris + pilih camera_grade adaptif sesuai konteks skrip."""
         default_grade = "clear_handheld"
@@ -612,6 +613,8 @@ class GeminiRestGateway:
                     "   - Enforce smartphone optics: 24mm mobile lens, deep depth of field (background stays in realistic focus, NEVER fake creamy DSLR bokeh!). "
                     "   - Describe tangible Indonesian everyday materials & micro-clutter (40x40cm ceramic floor tiles with grey grout, painted cement walls, local wall switch, cables, sandals, HPL desk, plastic chair, rolling door, tropical asphalt, local signage/packaging without legible gibberish text). "
                     "   - Match the lighting & blur strictly to the chosen `camera_grade`. "
+                    "   - ANTI-AI TEXT RULE: If a receipt, screen, note, or sign appears, shoot from 60-90cm angled distance, "
+                    "     crumpled/folded, or with slight motion/glare so tiny printed words are NOT magnified into gibberish AI letters! "
                     "   - NEVER use AI art buzzwords (cinematic, masterpiece, 8k, dramatic, bokeh, studio lighting). "
                     "Output JSON: {\"camera_grade\": \"clear_handheld\"|\"hurried_motion\"|\"dim_lowlight_zoom\", \"english_camera_scene\": \"...\"}"
                 ),
@@ -619,6 +622,7 @@ class GeminiRestGateway:
                     f"Mode: {'WhatsApp profile avatar' if is_avatar else 'WhatsApp chat evidence photo'} ({niche})\n"
                     f"Raw scene brief: {raw_scene}\n"
                     f"Surrounding chat context: {surrounding_dialogue[:500]}"
+                    + (f"\nMANDATORY ANTI-AI REPAIR FROM PREVIOUS FAILED QA: {anti_ai_feedback}" if anti_ai_feedback else "")
                 ),
                 temperature=0.35,
                 max_output_tokens=512,
@@ -634,6 +638,54 @@ class GeminiRestGateway:
             pass
         return {"camera_grade": "clear_handheld" if is_avatar else default_grade, "english_camera_scene": raw_scene}
 
+    def audit_photo_anti_ai_forensics(
+        self,
+        *,
+        image_path: Path,
+        scene_brief: str,
+        surrounding_dialogue: str = "",
+        camera_grade: str = "clear_handheld",
+        is_avatar: bool = False,
+        model_class: str = "hydrogen",
+    ) -> LlmCallResult:
+        """Auditor Vision Forensik Adversarial khusus untuk menolak foto bukti/avatar yang bau AI."""
+        img_bytes = image_path.read_bytes()
+        min_pass = 82 if is_avatar else 85
+        return self.generate_json(
+            model_class=model_class,
+            system_prompt=(
+                "Kamu adalah Auditor Forensik Anti-AI yang SANGAT KETAT untuk foto WhatsApp Indonesia. "
+                "Tugasmu MENOLAK foto apa pun yang terlihat buatan AI generator dan hanya meloloskan foto "
+                "yang benar-benar tampak seperti jepretan kamera HP asli orang Indonesia.\n"
+                "8 VETO MERAH OTOMATIS (jika SALAH SATU saja terlihat, WAJIB `passed: false` dan tulis kodenya di `ai_giveaways`):\n"
+                "1. GIBBERISH_AI_TEXT: huruf/tulisan keriting tidak terbaca/bahasa alien khas AI pada struk, layar, papan, kertas.\n"
+                "2. ANATOMY_OR_OBJECT_MUTATION: jari tangan lebih/kurang/meleleh, struktur benda/gagang pintu/kabel menyatu aneh.\n"
+                "3. PLASTIC_SKIN_OR_CGI_SURFACE: kulit wajah/tangan licin seperti lilin/manekin, atau tembok/lantai/meja mulus seperti render 3D.\n"
+                "4. FAKE_STUDIO_OR_CINEMATIC_LIGHTING: shallow bokeh DSLR palsu (latar belakang nge-blur krem padahal kamera HP 24mm fokus dalam), lighting film/studio, teal-orange grading.\n"
+                "5. EXPLICIT_MONSTER_OR_CARTOON_GHOST: sosok hantu/monster eksplisit seperti poster film.\n"
+                "6. NON_INDONESIAN_ARCHITECTURE_MISMATCH: ruangan/jalanan jelas gaya Eropa/Amerika yang tidak cocok dengan Indonesia.\n"
+                "7. HISTORICAL_ART_OR_WATERMARK: lukisan, sketsa, cetakan buku tua, kolase, atau watermark.\n"
+                "8. CONTEXT_MISMATCH: objek utama foto melenceng jauh dari konteks percakapan.\n\n"
+                "Hitung skor 0-100 dari 4 komponen (masing-masing 0-25): optik_hp_24mm, tekstur_fisik_nyata, "
+                "bebas_artefak_ai, kesesuaian_konteks_indonesia. Syarat lulus: `ai_giveaways` WAJIB kosong `[]` "
+                f"DAN `image_qc_score` >= {min_pass}. Bila ditolak, isi `repair_instruction` (bahasa Inggris konkret "
+                "untuk membedah ulang komposisi/jarak kamera agar cacat AI tersebut hilang pada pemotretan ulang).\n"
+                "Keluarkan JSON murni: {'passed': bool, 'verdict': 'REAL_CAMERA_PASS'|'AI_REJECTED', "
+                "'image_qc_score': int, 'breakdown': {'optik_hp_24mm': int, 'tekstur_fisik_nyata': int, "
+                "'bebas_artefak_ai': int, 'kesesuaian_konteks_indonesia': int}, 'ai_giveaways': [str], "
+                "'repair_instruction': str, 'notes': str}"
+            ),
+            user_prompt=(
+                f"[STAGE:EVIDENCE_ANTI_AI_QA]\nPeran foto: {'Foto profil WA' if is_avatar else 'Foto bukti di bubble chat'}\n"
+                f"Mode optik kamera: {camera_grade}\n"
+                f"Deskripsi adegan: {scene_brief}\n"
+                f"Konteks dialog slide: {surrounding_dialogue[:450]}"
+            ),
+            inline_images=[("image/jpeg", img_bytes)],
+            temperature=0.1,
+            max_output_tokens=768,
+        )
+
     def generate_evidence_image(
         self,
         *,
@@ -642,6 +694,7 @@ class GeminiRestGateway:
         width: int = 768,
         height: int = 1024,
         is_avatar: bool = False,
+        seed_offset: int = 0,
     ) -> LlmCallResult:
         """Sintesis foto bukti / foto profil WA via Gemini Image REST + 4-Lapis Fallback Foto Nyata Gratis ($0)."""
         api_key = require_env("GEMINI_API_KEY", env_path=self.env_path)
@@ -699,7 +752,7 @@ class GeminiRestGateway:
             except Exception as exc:
                 last_err = f"{model_id}: {exc}"
 
-        seed = int(hashlib.sha256(f"{prompt}:{out_path.name}".encode("utf-8")).hexdigest()[:8], 16) % 999983
+        seed = (int(hashlib.sha256(f"{prompt}:{out_path.name}".encode("utf-8")).hexdigest()[:8], 16) + int(seed_offset) * 7919) % 999983
         concise = _extract_concise_scene_prompt(prompt, is_avatar=is_avatar)
 
         free_chain = [
@@ -730,9 +783,18 @@ class GeminiRestGateway:
 class OfflineFixtureGateway:
     """Gateway deterministik berbasis fixture emas KAS-001 untuk verifikasi DAG lokal."""
 
-    def __init__(self, *, simulate_revision_round: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        simulate_revision_round: bool = False,
+        simulate_ai_photo_rejection_once: bool = False,
+        simulate_permanent_ai_photo: bool = False,
+    ) -> None:
         self.simulate_revision_round = simulate_revision_round
+        self.simulate_ai_photo_rejection_once = simulate_ai_photo_rejection_once
+        self.simulate_permanent_ai_photo = simulate_permanent_ai_photo
         self._qc_calls = 0
+        self._anti_ai_calls = 0
         self.kas_script = json.loads(
             (REPO_ROOT / "samples" / "KAS-001" / "script.json").read_text(encoding="utf-8")
         )
@@ -925,8 +987,58 @@ class OfflineFixtureGateway:
         surrounding_dialogue: str = "",
         is_avatar: bool = False,
         niche: str = "drama_detektif",
+        anti_ai_feedback: str = "",
     ) -> dict[str, str]:
-        return {"camera_grade": "clear_handheld", "english_camera_scene": raw_scene}
+        scene_out = f"{raw_scene} [REPAIRED: {anti_ai_feedback[:80]}]" if anti_ai_feedback else raw_scene
+        return {"camera_grade": "clear_handheld", "english_camera_scene": scene_out}
+
+    def audit_photo_anti_ai_forensics(
+        self,
+        *,
+        image_path: Path,
+        scene_brief: str,
+        surrounding_dialogue: str = "",
+        camera_grade: str = "clear_handheld",
+        is_avatar: bool = False,
+        model_class: str = "hydrogen",
+    ) -> LlmCallResult:
+        if not is_avatar:
+            self._anti_ai_calls += 1
+            if self.simulate_permanent_ai_photo or (self.simulate_ai_photo_rejection_once and self._anti_ai_calls == 1):
+                return LlmCallResult(
+                    model_id="anti-ai-vision-fixture",
+                    model_class=model_class,
+                    input_tokens=1200,
+                    output_tokens=250,
+                    images_generated=0,
+                    parsed_json={
+                        "passed": False,
+                        "verdict": "AI_REJECTED",
+                        "image_qc_score": 54,
+                        "breakdown": {"optik_hp_24mm": 15, "tekstur_fisik_nyata": 14, "bebas_artefak_ai": 8, "kesesuaian_konteks_indonesia": 17},
+                        "ai_giveaways": ["GIBBERISH_AI_TEXT", "PLASTIC_SKIN_OR_CGI_SURFACE"],
+                        "repair_instruction": "Shoot from 80cm distance without close-up readable letters and place object flat on desk without waxy hand.",
+                        "notes": "Ditolak: terdeteksi huruf AI keriting dan tekstur kulit lilin.",
+                    },
+                    raw_text="{}",
+                )
+        return LlmCallResult(
+            model_id="anti-ai-vision-fixture",
+            model_class=model_class,
+            input_tokens=1200,
+            output_tokens=220,
+            images_generated=0,
+            parsed_json={
+                "passed": True,
+                "verdict": "REAL_CAMERA_PASS",
+                "image_qc_score": 93,
+                "breakdown": {"optik_hp_24mm": 24, "tekstur_fisik_nyata": 23, "bebas_artefak_ai": 23, "kesesuaian_konteks_indonesia": 23},
+                "ai_giveaways": [],
+                "repair_instruction": "",
+                "notes": "Lolos: optik 24mm deep-DOF alami, bebas huruf alien maupun permukaan plastik CGI.",
+            },
+            raw_text="{}",
+        )
 
     def generate_evidence_image(
         self,
@@ -936,21 +1048,33 @@ class OfflineFixtureGateway:
         width: int = 720,
         height: int = 960,
         is_avatar: bool = False,
+        seed_offset: int = 0,
     ) -> LlmCallResult:
         from PIL import ImageDraw
 
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        img = Image.new("RGB", (width, height), (24, 28, 32))
+        img = Image.new("RGB", (width, height), (88, 94, 100))
         draw = ImageDraw.Draw(img)
         if is_avatar:
-            draw.rectangle([0, 0, width, height], fill=(56, 72, 82))
-            draw.ellipse([width // 4, height // 5, width * 3 // 4, height * 3 // 4], fill=(176, 190, 197))
+            draw.rectangle([0, 0, width, height], fill=(74, 88, 98))
+            draw.rectangle([0, int(height * 0.62), width, height], fill=(38, 46, 54))
+            draw.ellipse([width // 4, height // 5, width * 3 // 4, height * 3 // 4], fill=(186, 198, 206))
         else:
-            draw.rectangle([0, int(height * 0.58), width, height], fill=(42, 46, 50))
-            draw.rectangle([int(width * 0.15), int(height * 0.4), int(width * 0.78), int(height * 0.64)], fill=(58, 48, 40))
-            draw.rectangle([40, 80, int(width * 0.36), int(height * 0.85)], outline=(88, 98, 108), width=4)
-            draw.ellipse([72, int(height * 0.77), 138, int(height * 0.82)], fill=(10, 11, 13))
-        img.save(out_path, format="JPEG", quality=84)
+            # Lampu neon plafon + dinding semen + meja kayu/HPL + keramik 40x40 bergaris nat
+            draw.rectangle([int(width * 0.24), 18, int(width * 0.76), 44], fill=(228, 234, 240))
+            draw.rectangle([0, int(height * 0.58), width, height], fill=(46, 50, 56))
+            step_x = max(48, width // 5)
+            for gx_line in range(0, width, step_x):
+                draw.line([(gx_line, int(height * 0.58)), (gx_line, height)], fill=(78, 84, 92), width=2)
+            for gy_line in range(int(height * 0.58), height, max(44, height // 8)):
+                draw.line([(0, gy_line), (width, gy_line)], fill=(76, 82, 90), width=2)
+            draw.rectangle([int(width * 0.14), int(height * 0.38), int(width * 0.80), int(height * 0.66)], fill=(124, 94, 68))
+            draw.rectangle([40, 80, int(width * 0.38), int(height * 0.85)], outline=(148, 156, 164), width=4)
+            draw.ellipse([72, int(height * 0.77), 138, int(height * 0.82)], fill=(14, 16, 20))
+        arr_fx = np.asarray(img, dtype=np.int16)
+        rng_fx = np.random.default_rng(42 + int(seed_offset))
+        arr_fx = np.clip(arr_fx + rng_fx.integers(-12, 13, size=arr_fx.shape, dtype=np.int16), 0, 255).astype(np.uint8)
+        Image.fromarray(arr_fx, mode="RGB").save(out_path, format="JPEG", quality=84)
         return LlmCallResult(
             model_id="nano-banana-fixture",
             model_class="image",
