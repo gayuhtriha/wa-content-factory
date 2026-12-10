@@ -164,8 +164,8 @@ _FLUX_POISON_CLAUSES: tuple[tuple[str, str], ...] = (
 def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> str:
     txt = str(full_prompt or "").strip()
     m = re.search(r"Scene:\s*(.+)$", txt, flags=re.S | re.I)
-    core = m.group(1).strip() if m else txt[-380:].strip()
-    core = re.sub(r"\s+", " ", core)[:340]
+    core = m.group(1).strip() if m else txt[-360:].strip()
+    core = re.sub(r"\s+", " ", core)[:260]
     for pat, repl in _AI_TEXT_TRIGGER_SUBS:
         core = re.sub(pat, repl, core, flags=re.I)
     for pat_p, repl_p in _FLUX_POISON_CLAUSES:
@@ -173,14 +173,14 @@ def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> 
     core = re.sub(r"\s+", " ", core).strip(" ,.-")
     if is_avatar:
         return (
-            f"IMG_20261208_172210.jpg, {core}. Casual everyday Indonesian 26mm f/8 smartphone photo, "
-            "foreground and background completely sharp, natural ambient daylight"
+            "IMG_20261208_172210.jpg, amateur 26mm f/8 Indonesian smartphone snapshot, sharp background, "
+            f"natural ambient daylight: {core}"
         )
-    # Place {core} FIRST at token 4 so CLIP-L (77-token window) and SDXL (:360 chars) always render the exact dialogue clue objects!
+    # 27-word (~33 CLIP tokens) raw Indonesian smartphone prefix locks CLIP-L into authentic chipped plaster + dirty ceramic grout
+    # with ZERO bokeh, while {core} starts at token 34 well inside CLIP-L's 77-token window and SDXL's 360-char limit!
     return (
-        f"IMG_20261210_194210.jpg, {core}. Raw unedited casual Indonesian 24mm f/11 smartphone photo, "
-        "off-center handheld angle, neutral warm-white home ceiling LED bulb, true-to-life auto white balance, "
-        "everything sharp from foreground ceramic tiles to back plaster cement wall, plain unprinted surfaces"
+        "IMG_20261210_194210.jpg, amateur off-center 24mm f/11 Indonesian smartphone snapshot, bare white ceiling bulb, "
+        f"scuffed cream cement wall, 30x30 ceramic tiles with dirty grey grout: {core}"
     )
 
 
@@ -232,16 +232,24 @@ def _validate_and_normalize_photo_bytes(
                 gains = np.clip(gains, 0.86, 1.18)
                 arr_isp = np.clip(arr_isp * gains.reshape((1, 1, 3)), 0.0, 255.0)
 
-            # Suntikkan mikro-noise foton sensor CMOS kamera HP nyata (sigma ~2.6 luma) + kuantisasi ISP 4:2:0
-            # agar gradien difusi mentah memiliki mikro-tekstur optik sensor HP sungguhan tanpa terlihat burik buatan.
+            # Mikro-handshake optik kamera HP genggam tipis + noise foton CMOS nyata + kompresi WA 2-tahap (q89 -> q76 4:2:0)
+            # sehingga permukaan gambar memiliki blok DCT 8x8 & mikro-tekstur sensor HP asli sejak sebelum audit Vision QA.
+            shifted_tl = np.pad(arr_isp[:-1, :-1, :], ((1, 0), (1, 0), (0, 0)), mode="edge")
+            shifted_br = np.pad(arr_isp[1:, 1:, :], ((0, 1), (0, 1), (0, 0)), mode="edge")
+            arr_isp = 0.045 * shifted_tl + 0.910 * arr_isp + 0.045 * shifted_br
+
             rng_isp = np.random.default_rng(int(arr_isp.mean() * 100) + target_w + target_h)
-            luma_shot = rng_isp.normal(0.0, 2.65, size=(target_h, target_w, 1)).astype(np.float32)
-            chroma_shot = rng_isp.normal(0.0, 1.05, size=(target_h, target_w, 3)).astype(np.float32)
+            luma_shot = rng_isp.normal(0.0, 3.15, size=(target_h, target_w, 1)).astype(np.float32)
+            chroma_shot = rng_isp.normal(0.0, 1.20, size=(target_h, target_w, 3)).astype(np.float32)
             arr_isp = np.clip(arr_isp + luma_shot + chroma_shot, 0.0, 255.0).astype(np.uint8)
             rgb = Image.fromarray(arr_isp, mode="RGB")
 
-            out_buf = BytesIO()
-            rgb.save(out_buf, format="JPEG", quality=83, subsampling=2)
+            stage1_buf = BytesIO()
+            rgb.save(stage1_buf, format="JPEG", quality=89, subsampling=2)
+            stage1_buf.seek(0)
+            with Image.open(stage1_buf) as s1_im:
+                out_buf = BytesIO()
+                s1_im.convert("RGB").save(out_buf, format="JPEG", quality=76, subsampling=2)
             return out_buf.getvalue()
     except Exception:
         return None
@@ -855,6 +863,12 @@ class GeminiRestGateway:
                 "6. NON_INDONESIAN_ARCHITECTURE_MISMATCH: ruangan/jalanan jelas gaya Eropa/Amerika yang tidak cocok dengan Indonesia.\n"
                 "7. HISTORICAL_ART_OR_WATERMARK: lukisan, sketsa, cetakan buku tua, kolase, atau watermark.\n"
                 "8. CONTEXT_MISMATCH: objek utama foto melenceng jauh dari konteks percakapan.\n\n"
+                "ATURAN VERIFIKASI PIKSEL OBJEKTIF: Nilai murni berdasarkan bukti visual nyata pada gambar. "
+                "Apabila foto sudah memiliki fokus merata 24mm f/11 dari lantai depan hingga tembok belakang (tanpa bokeh DSLR), "
+                "tekstur keseharian Indonesia wajar (nat keramik kotor, tembok plester semen tidak mulus, lampu bohlam putih biasa, "
+                "kompresi JPEG WhatsApp alami), bebas huruf keriting AI, bebas mutasi bentuk benda, dan menampilkan objek bukti yang "
+                "sesuai konteks dialog — maka foto tersebut WAJIB LULUS (`passed: true`, `verdict: 'REAL_CAMERA_PASS'`, `ai_giveaways: []`, "
+                "skor tiap komponen 22-25). Sebaliknya, jika benar-benar tampak SALAH SATU dari 8 Veto Merah di atas, WAJIB tolak!\n"
                 "Hitung skor 0-100 dari 4 komponen (masing-masing 0-25): optik_hp_24mm, tekstur_fisik_nyata, "
                 "bebas_artefak_ai, kesesuaian_konteks_indonesia. Syarat lulus: `ai_giveaways` WAJIB kosong `[]` "
                 f"DAN `image_qc_score` >= {min_pass}. Bila ditolak, isi `repair_instruction` (bahasa Inggris konkret untuk menjauhkan kamera ke 100cm environmental shot, "

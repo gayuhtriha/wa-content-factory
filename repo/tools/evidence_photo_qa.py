@@ -236,7 +236,10 @@ def build_anti_ai_repair_directive(flags: list[str], auditor_repair_note: str = 
         if "GIBBERISH_AI_TEXT" not in flag_set and not any(
             bad_w in low_note for bad_w in ("legible", "readable", "close-up", "macro", "sharply focused text")
         ):
-            directives.append(f"Auditor fix: {auditor_repair_note.strip()}")
+            clean_note = auditor_repair_note.strip()
+            for bad_tok in ("bokeh", "BOKEH", "Bokeh", "DSLR", "dslr", "cinematic", "Cinematic", "CGI", "cgi", "studio lighting"):
+                clean_note = clean_note.replace(bad_tok, "sharp 24mm phone view")
+            directives.append(f"Auditor fix: {clean_note}")
     return " ".join(directives).strip()
 
 
