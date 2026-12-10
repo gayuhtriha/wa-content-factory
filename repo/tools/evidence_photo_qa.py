@@ -224,6 +224,12 @@ def build_anti_ai_repair_directive(flags: list[str], auditor_repair_note: str = 
             "CRITICAL FIX FOR INDONESIA SETTING: Replace western room elements with authentic Indonesian ceramic tile "
             "floors, painted cement walls, local plastic switch, tropical wooden door, or Indonesian street elements."
         )
+    if "CONTEXT_MISMATCH" in flag_set:
+        directives.append(
+            "CRITICAL FIX FOR SUBJECT VISIBILITY: Start `english_camera_scene` immediately with the exact primary physical "
+            "clue object(s) mentioned in the WhatsApp chat dialogue, placing them prominently in plain sight in the center-foreground "
+            "at 100cm distance inside an ordinary Indonesian room!"
+        )
     if auditor_repair_note:
         # Cegah paradoks apabila auditor meminta huruf terbaca tajam pada generator difusi
         low_note = auditor_repair_note.lower()

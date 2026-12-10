@@ -164,8 +164,8 @@ _FLUX_POISON_CLAUSES: tuple[tuple[str, str], ...] = (
 def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> str:
     txt = str(full_prompt or "").strip()
     m = re.search(r"Scene:\s*(.+)$", txt, flags=re.S | re.I)
-    core = m.group(1).strip() if m else txt[-420:].strip()
-    core = re.sub(r"\s+", " ", core)[:420]
+    core = m.group(1).strip() if m else txt[-380:].strip()
+    core = re.sub(r"\s+", " ", core)[:340]
     for pat, repl in _AI_TEXT_TRIGGER_SUBS:
         core = re.sub(pat, repl, core, flags=re.I)
     for pat_p, repl_p in _FLUX_POISON_CLAUSES:
@@ -173,17 +173,14 @@ def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> 
     core = re.sub(r"\s+", " ", core).strip(" ,.-")
     if is_avatar:
         return (
-            "IMG_20261208_172210.jpg, casual everyday smartphone photo in Indonesia, 26mm wide phone lens "
-            "f/8 where foreground and far background stay completely sharp, natural ambient daylight, "
-            f"authentic lived-in Indonesian street or home texture, amateur candid framing: {core}"
+            f"IMG_20261208_172210.jpg, {core}. Casual everyday Indonesian 26mm f/8 smartphone photo, "
+            "foreground and background completely sharp, natural ambient daylight"
         )
+    # Place {core} FIRST at token 4 so CLIP-L (77-token window) and SDXL (:360 chars) always render the exact dialogue clue objects!
     return (
-        "IMG_20261210_194210.jpg, raw unedited casual smartphone camera photo taken inside an ordinary Indonesian "
-        "boarding house (kos-kosan) or local building, slightly awkward off-center handheld angle (not centered, not symmetrical), "
-        "natural true-to-life smartphone auto white balance under a standard neutral warm-white home ceiling LED bulb, "
-        "plain off-white 30x30cm Indonesian ceramic floor tiles with grey cement grout, dull cream painted plaster cement wall "
-        "with ordinary plastic wall switch and everyday clutter, uniform sharp f/11 mobile phone focus from foreground floor "
-        f"all the way to the back wall, plain unprinted surfaces: {core}"
+        f"IMG_20261210_194210.jpg, {core}. Raw unedited casual Indonesian 24mm f/11 smartphone photo, "
+        "off-center handheld angle, neutral warm-white home ceiling LED bulb, true-to-life auto white balance, "
+        "everything sharp from foreground ceramic tiles to back plaster cement wall, plain unprinted surfaces"
     )
 
 
@@ -800,7 +797,7 @@ class GeminiRestGateway:
                     "   - CRITICAL ANTI-HORROR-TINT & ZERO-BLUR SOURCE RULE: Downstream renderer applies low-light/motion ISP effects later, so in `english_camera_scene` NEVER write 'moody', 'eerie', 'creepy', 'spooky', 'ominous', 'gloomy', 'dark shadows', 'fluorescent', 'teal', 'greenish', 'blur', or 'softness'! Even for night or mistis_pov stories, describe the space lit normally by an ordinary turned-on neutral warm-white home ceiling LED bulb with natural true-to-life smartphone auto white balance and 100% sharp f/11 foreground-to-background focus. "
                     "   - Enforce smartphone optics: 24mm mobile lens, deep depth of field (foreground and far background wall both stay completely sharp at f/11; DO NOT write the word 'bokeh' or 'DSLR' anywhere in your output! Prefer a single clear monolithic object in wide room context rather than paired laced shoes or open wire ribs). "
                     "   - Describe tangible Indonesian everyday materials & micro-clutter (40x40cm ceramic floor tiles with grey grout, painted cement walls, local wall switch, cables, sandals, HPL desk, plastic chair, rolling door, tropical asphalt, local signage/packaging without legible gibberish text). "
-                    "   - CRITICAL DIALOGUE FIDELITY: Include EVERY specific physical object or clue mentioned by the characters in `Surrounding chat context` (do not omit secondary clues like wet floor marks, open drawer, mug, sandals, or ajar door!).    - Match the lighting & blur strictly to the chosen `camera_grade`. "
+                    "   - CRITICAL SUBJECT-FIRST DIALOGUE FIDELITY: Begin the VERY FIRST words of `english_camera_scene` with the primary physical evidence objects mentioned in `Raw scene brief` and `Surrounding chat context` (e.g., an ajar wooden door clearly revealing a black suitcase and rubber sandals right in center-foreground view at 100cm distance) so no clue object is ever omitted or hidden! "
                     "   - STRICT ZERO-TEXT & ZERO-HANDS FRAMING RULE: Image models corrupt close-up text and hands! "
                     "     NEVER depict close-up readable receipts, notes, screens, license plates, or hands holding objects. "
                     "     Always stage a 95-130cm medium-wide environmental shot showing physical objects resting naturally "
