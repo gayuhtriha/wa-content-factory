@@ -223,14 +223,14 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
                 for idx_b, mb in enumerate(c_msgs):
                     if mb.get("type") == "text" and isinstance(mb.get("content"), str):
                         ct = mb["content"].strip()
-                        if not ct.startswith("*") and len(ct.split()) >= 4 and len(ct) > best_len:
+                        if not ct.startswith("*") and len(ct.split()) >= 2 and len(ct) > best_len:
                             best_len = len(ct)
                             best_idx = idx_b
                 if best_idx == -1:
                     break
                 orig = c_msgs[best_idx]
                 words = orig["content"].strip().split()
-                mid = max(2, len(words) // 2)
+                mid = max(1, len(words) // 2)
                 # Cari titik jeda klausa alami dekat tengah
                 for k_off in (0, -1, 1, -2, 2):
                     cand = mid + k_off
