@@ -179,8 +179,9 @@ def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> 
     # 27-word (~33 CLIP tokens) raw Indonesian smartphone prefix locks CLIP-L into authentic chipped plaster + dirty ceramic grout
     # with ZERO bokeh, while {core} starts at token 34 well inside CLIP-L's 77-token window and SDXL's 360-char limit!
     return (
-        "IMG_20261210_194210.jpg, amateur off-center 24mm f/11 Indonesian smartphone snapshot, bare white ceiling bulb, "
-        f"scuffed cream cement wall, 30x30 ceramic tiles with dirty grey grout: {core}"
+        "IMG_20261210_194210.jpg, wide standing-distance 140cm amateur 24mm f/11 Indonesian smartphone room snapshot, "
+        "overhead bare white ceiling bulb, scuffed painted cement wall in sharp focus behind, 30x30 ceramic tile floor "
+        f"with dirty grey grout filling lower frame: {core}"
     )
 
 
@@ -266,7 +267,7 @@ def _try_flux_realism_lora_free(concise_prompt: str, width: int, height: int, se
             "data": [
                 concise_prompt,
                 2.5,
-                22,
+                18,
                 False,
                 int(seed % 2147483647),
                 gw,
@@ -533,11 +534,26 @@ def _try_sdxl_lightning_free(concise_prompt: str, width: int, height: int) -> by
 def _build_wikimedia_queries(prompt_text: str, is_avatar: bool) -> list[str]:
     low = prompt_text.lower()
     if is_avatar:
-        if any(w in low for w in ("satpam", "penjaga", "security", "pak ", "bapak")):
-            return ["motorcycle parked street indonesia night", "coffee cup table jakarta", "scooter street indonesia"]
-        if any(w in low for w in ("mbak", "ibu", "wanita", "perempuan", "cewek")):
-            return ["iced coffee cafe jakarta", "tabby cat sitting porch", "sunset street jakarta"]
-        return ["scooter street night jakarta", "iced coffee wooden table", "sunset street indonesia"]
+        persona_map = [
+            (("lanyard", "boba", "id card", "marketing", "hrd", "finance"), ["iced coffee desk notebook", "office desk coffee mug", "coffee cup wooden desk"]),
+            (("laundry", "clothes", "ironed", "folded", "wulan"), ["folded laundry clothes stack", "clean folded towels shelf", "laundry basket home"]),
+            (("orchid", "monstera", "plant", "porch", "ibu", "bu "), ["potted orchid house porch", "potted green houseplants terrace", "tropical garden potted plants"]),
+            (("cat", "tabby", "kitten", "rattan"), ["orange tabby cat sleeping chair", "tabby cat sitting floor", "domestic cat resting porch"]),
+            (("bouquet", "flower", "rose", "wedding"), ["flower bouquet car seat", "wrapped flower bouquet table", "fresh roses kraft paper"]),
+            (("meatball", "bakso", "soup", "noodle", "warung"), ["indonesian bakso soup bowl", "noodle soup bowl iced tea", "asian soup bowl table"]),
+            (("beach", "shoreline", "ocean", "waves"), ["tropical beach sunset shoreline", "bali sunset ocean horizon", "sunset sea waves asia"]),
+            (("birdcage", "bird", "eaves"), ["wooden birdcage hanging porch", "traditional birdcage house", "hanging plant porch morning"]),
+            (("guitar", "acoustic", "books"), ["acoustic guitar leaning wall", "wooden guitar bedroom corner", "acoustic guitar home"]),
+            (("helmet", "scooter", "motor", "ojol", "driver"), ["motorcycle helmet scooter seat", "parked scooter residential street", "motorbike parked evening"]),
+            (("pine", "mountain", "hiking", "mist"), ["misty pine forest trail", "mountain forest hiking path", "tropical mountain morning mist"]),
+            (("aquarium", "fish"), ["home aquarium tropical fish", "small fish tank room", "planted freshwater aquarium"]),
+            (("rain", "streetlight", "window"), ["raindrops window evening lights", "city skyline office window sunset", "rainy street window night"]),
+            (("guardhouse", "black hot coffee", "ashtray", "satpam", "sekuriti"), ["black coffee glass wooden table", "hot coffee cup porch table", "scooter parked night"]),
+        ]
+        for kws, qs in persona_map:
+            if any(k in low for k in kws):
+                return qs
+        return ["iced coffee wooden cafe table", "orange tabby cat porch", "tropical sunset skyline window"]
 
     matched: list[str] = []
     for id_kw, en_q in ID_VISUAL_KEYWORDS:
@@ -959,11 +975,11 @@ class GeminiRestGateway:
         concise = _extract_concise_scene_prompt(prompt, is_avatar=is_avatar)
 
         if is_avatar:
-            # Bangkitkan foto profil WA kreatif spesifik persona via Space 4-step cepat (terpisah dari Space RealismLoRA foto bukti!)
+            # Isolasi 100% kuota HuggingFace ZeroGPU khusus foto bukti utama:
+            # Avatar memakai foto kamera nyata Flickr/Wikimedia sesuai persona + AI Horde (0.0 detik ZeroGPU!)
             free_chain = [
-                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed, is_avatar=True)),
-                ("flux-realismlora-free", lambda: _try_flux_realism_lora_free(concise, width, height, seed)),
-                ("sdxl-lightning-free", lambda: _try_sdxl_lightning_free(concise, width, height)),
+                ("openverse-real-camera-free", lambda: _try_openverse_flickr_camera_free(prompt, width, height, seed, True)),
+                ("wikimedia-exif-camera-free", lambda: _try_wikimedia_modern_camera_free(prompt, width, height, seed, True)),
                 ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
             ]
         else:
