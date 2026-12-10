@@ -498,6 +498,15 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
           text-rendering: geometricPrecision !important;
           -webkit-font-smoothing: antialiased !important;
           font-synthesis: none !important;
+          scrollbar-width: none !important;
+          -ms-overflow-style: none !important;
+        }
+        .preview-render-scope::-webkit-scrollbar,
+        .preview-render-scope *::-webkit-scrollbar {
+          display: none !important;
+          width: 0px !important;
+          height: 0px !important;
+          background: transparent !important;
         }
       `;
       document.head.appendChild(stEl);
@@ -780,6 +789,8 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
             targetScroll = Math.max(0, (topCss(peekIdx) + peekVis) - vpCssH);
           }
           scrollContainer.scrollTop = Math.round(targetScroll);
+          scrollContainer.setAttribute('data-wacf-styled', '1');
+          scrollContainer.style.overflowY = 'hidden';
           // Bila targetScroll melebihi maxScroll (mis. pada Slide terakhir dengan teks singkat), geser halus via paddingTop/translateY agar tetap rapat ke bawah!
           const actualScroll = scrollContainer.scrollTop;
           const remainingBottomGap = (vpCssH - 12) - (bottomCss(fEnd));
@@ -884,7 +895,18 @@ async function captureTheFakePngBuffer(page, tempDir, tag, wantedRatio, stateLat
         if (Math.abs(da - db) > 0.06) return da - db;
         return (rb.width * rb.height) - (ra.width * ra.height);
       });
-      return candidates[0];
+      const best = candidates[0];
+      best.style.border = 'none';
+      best.style.outline = 'none';
+      best.style.boxShadow = 'none';
+      best.style.borderRadius = '0px';
+      for (const ch of Array.from(best.children)) {
+        const cs = window.getComputedStyle(ch);
+        if (parseFloat(cs.borderRightWidth || '0') > 0 || parseFloat(cs.borderLeftWidth || '0') > 0) {
+          ch.style.border = 'none';
+        }
+      }
+      return best;
     }
     return scope;
   }, wantedRatio);
