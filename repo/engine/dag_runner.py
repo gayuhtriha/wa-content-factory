@@ -801,20 +801,34 @@ class WaContentFactoryDagRunner:
         title_val = str(selected_brief.get("title") or story_code)
 
         series_row = self.repo.get_or_create_series(series_code_val, niche_val, title_val)
-        story_row = self.repo.create_story(
-            {
-                "story_code": story_code,
-                "part_number": part_number,
-                "niche": niche_val,
-                "category": selected_brief.get("category") if selected_brief.get("category") in ("explore", "exploit", "wildcard") else "explore",
-                "topic_summary": str(selected_brief.get("topic_summary") or title_val),
-                "hypothesis_tested": selected_brief.get("hypothesis_tested"),
-                "brief_json": selected_brief,
-                "status": "briefed",
-                "series_id": series_row["id"],
-                "model_profile": profile,
-            }
-        )
+        story_payload = {
+            "story_code": story_code,
+            "part_number": part_number,
+            "niche": niche_val,
+            "category": selected_brief.get("category") if selected_brief.get("category") in ("explore", "exploit", "wildcard") else "explore",
+            "topic_summary": str(selected_brief.get("topic_summary") or title_val),
+            "hypothesis_tested": selected_brief.get("hypothesis_tested"),
+            "brief_json": selected_brief,
+            "status": "briefed",
+            "series_id": series_row["id"],
+            "model_profile": profile,
+        }
+        try:
+            story_row = self.repo.create_story(story_payload)
+        except Exception as create_exc:
+            if "409" in str(create_exc) or "23505" in str(create_exc):
+                story_code = f"WACF-{now_wib().strftime('%m%d-%H%M%S')}"
+                selected_brief["story_code"] = story_code
+                if part_number == 1:
+                    series_code_val = f"SER-{story_code}"
+                    selected_brief["series_code"] = series_code_val
+                    series_row = self.repo.get_or_create_series(series_code_val, niche_val, title_val)
+                    story_payload["series_id"] = series_row["id"]
+                story_payload["story_code"] = story_code
+                story_payload["brief_json"] = selected_brief
+                story_row = self.repo.create_story(story_payload)
+            else:
+                raise
         story_uuid = story_row["id"]
         if rb_s2 is not None:
             total_cost_idr += self._record_llm_step(
