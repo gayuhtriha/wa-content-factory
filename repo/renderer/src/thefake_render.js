@@ -332,7 +332,7 @@ function buildTheFakeSlideState(script, slide, evidenceUris, avatars, slideIdx, 
 
   // Ambil konteks pesan sebelumnya (hingga 7 bubble di atas agar layar terisi penuh tanpa ruang kosong bawah!)
   // serta intipan 3 bubble slide berikutnya di bawah untuk efek terpotong scroll alami antar-slide.
-  const beforeCount = curIdx === 0 ? 0 : 7;
+  const beforeCount = curIdx === 0 ? 0 : 15;
   const afterCount = isFinalSlide ? 0 : 3;
   const winStart = Math.max(0, ownFirst - beforeCount);
   const winEnd = Math.min(fullStream.length, ownLast + 1 + afterCount);
@@ -628,29 +628,38 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
       }
     }
 
-    // Kumpulkan text node berbentuk jam 2-digit HH:MM (mis. "17:13", "23:36") —
-    // durasi voice note berformat 1-digit menit ("0:07", "1:12") otomatis terlewati!
-    const clockNodes = [];
+    // Temukan kontainer scroll pesan bawaan TheFake (elemen di antara header & bar 'Ketik pesan' yang memiliki overflow-y auto/scroll atau daftar bubble)
+    let scrollContainer = null;
+    for (const d of Array.from(scope.querySelectorAll('div'))) {
+      const cs = window.getComputedStyle(d);
+      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && d.clientHeight >= 240) {
+        scrollContainer = d;
+        break;
+      }
+    }
+
+    // Reset scrollTop = 0 terlebih dahulu agar pembacaan posisi seluruh bubble & jam 100% deterministik dari titik nol!
+    if (scrollContainer) {
+      scrollContainer.scrollTop = 0;
+    }
+
+    // Pisahkan tegas Jam Status Bar Atas (di LUAR scrollContainer) vs Jam Bubble Pesan (di DALAM scrollContainer sesuai urutan DOM!)
+    let statusClockPatched = false;
+    const bubbleClockNodes = [];
     for (const tn of textNodes) {
       const trimmed = (tn.nodeValue || '').trim();
       if (!/^\d{2}:\d{2}$/.test(trimmed)) continue;
       const parent = tn.parentElement;
       if (!parent) continue;
-      const r = parent.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) continue;
-      clockNodes.push({ tn, top: r.top - sRect.top, left: r.left - sRect.left });
-    }
-    clockNodes.sort((a, b) => (Math.abs(a.top - b.top) > 4 ? a.top - b.top : a.left - b.left));
-
-    let statusClockPatched = false;
-    const bubbleClockNodes = [];
-    for (const cn of clockNodes) {
-      if (cn.top < 46 && !statusClockPatched) {
-        cn.tn.nodeValue = payload.statusBarClock;
-        statusClockPatched = true;
-      } else if (cn.top >= 72) {
-        // Ambil seluruh jam bubble (termasuk bubble yang memanjang ke bawah sebelum scroll-clip diterapkan!)
-        bubbleClockNodes.push(cn);
+      const inScroll = scrollContainer ? scrollContainer.contains(tn) : ((parent.getBoundingClientRect().top - sRect.top) >= 72);
+      if (!inScroll) {
+        const r = parent.getBoundingClientRect();
+        if (r.width > 0 && (r.top - sRect.top) < 52 && !statusClockPatched) {
+          tn.nodeValue = payload.statusBarClock;
+          statusClockPatched = true;
+        }
+      } else {
+        bubbleClockNodes.push({ tn, parent });
       }
     }
 
@@ -669,14 +678,14 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
       const txt = (el.textContent || '').trim();
       if (!/^[A-Z]{1,2}$/.test(txt)) continue;
       const r = el.getBoundingClientRect();
-      if (r.width < 20 || r.width > 70 || Math.abs(r.width - r.height) > 6) continue;
+      if (r.width < 18 || r.width > 72 || Math.abs(r.width - r.height) > 6) continue;
       const cs = window.getComputedStyle(el);
       const br = parseFloat(cs.borderRadius || '0');
       if (br < r.width * 0.35 && cs.borderRadius !== '9999px' && cs.borderRadius !== '50%') continue;
 
-      const relTop = r.top - sRect.top;
+      const inScroll = scrollContainer ? scrollContainer.contains(el) : ((r.top - sRect.top) >= 95);
       const relCenter = (r.left - sRect.left) + r.width / 2;
-      const avatarUri = relTop < 95
+      const avatarUri = !inScroll
         ? payload.contactAvatar
         : (relCenter > sRect.width * 0.58 ? payload.myAvatar : payload.contactAvatar);
       if (!avatarUri) continue;
@@ -689,104 +698,74 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
       avatarCirclesPatched += 1;
     }
 
-    // 5) CONTINUOUS-SCROLL WHATSAPP VIEWPORT (0% empty bottom space + realistic edge crop continuation!)
-    let scrollApplied = { active: false, shiftCssY: 0, viewportCssH: 0, rowsFound: 0 };
+    // Atur posisi scrollTop presisi pada scrollContainer asli TheFake:
+    // - Slide 1..N-1: berakhir tepat setelah bubble milik slide ini + ~46% bagian atas 1 bubble pertama slide berikutnya
+    //   terpotong natural di batas atas bar 'Ketik pesan' (tidak membocorkan seluruh slide berikutnya!).
+    // - Slide N (terakhir): jangkarkan bubble cliffhanger terakhir tepat 10px di atas bar 'Ketik pesan' (0% ruang kosong bawah!).
+    let scrollApplied = { active: false };
     try {
-      // Temukan elemen layar ponsel utama (lebar CSS ~360..450px yang memuat header & input bar Ketik pesan)
-      const allDivs = Array.from(scope.querySelectorAll('div'));
-      const phoneCandidates = allDivs.filter((d) => {
-        const ow = d.offsetWidth;
-        const txt = d.textContent || '';
-        return ow >= 340 && ow <= 460 && txt.includes('Ketik pesan') && txt.includes(payload.header.name);
-      });
-      // Pilih kontainer ponsel terdalam yang masih memuat header + Ketik pesan
-      const phoneEl = phoneCandidates.length > 0 ? phoneCandidates[phoneCandidates.length - 1] : scope;
-      const pRect = phoneEl.getBoundingClientRect();
-      const cssW = phoneEl.offsetWidth || Math.round(pRect.width) || 405;
-      const scale = cssW > 0 ? (pRect.width / cssW) : 1;
-      const targetCssH = Math.round(cssW * (16 / 9));
+      if (scrollContainer && bubbleClockNodes.length >= 2) {
+        scrollContainer.scrollTop = 0;
+        const scRect = scrollContainer.getBoundingClientRect();
+        const vpCssH = scrollContainer.clientHeight || 570;
+        const scale = vpCssH > 0 ? (scRect.height / vpCssH) : 1;
 
-      phoneEl.setAttribute('data-wacf-styled', '1');
-      phoneEl.style.height = targetCssH + 'px';
-      phoneEl.style.maxHeight = targetCssH + 'px';
-      phoneEl.style.overflow = 'hidden';
-
-      if (bubbleClockNodes.length >= 2) {
-        const firstClockEl = bubbleClockNodes[0].tn.parentElement;
-        const lastClockEl = bubbleClockNodes[bubbleClockNodes.length - 1].tn.parentElement;
-        let track = firstClockEl;
-        while (track && track !== phoneEl && !track.contains(lastClockEl)) {
+        // Cari track daftar baris pesan (LCA dari bubble pertama & terakhir di dalam scrollContainer)
+        let track = bubbleClockNodes[0].parent;
+        const lastEl = bubbleClockNodes[bubbleClockNodes.length - 1].parent;
+        while (track && track !== scrollContainer && !track.contains(lastEl)) {
           track = track.parentElement;
         }
-        if (track && track !== phoneEl) {
-          // Cari chatViewport: leluhur tertinggi di bawah phoneEl yang TIDAK memuat header nama kontak & TIDAK memuat Ketik pesan
-          let viewport = track;
-          let probe = track.parentElement;
-          while (probe && probe !== phoneEl) {
-            const ptxt = probe.textContent || '';
-            const hasInput = Array.from(probe.querySelectorAll('div, span, input, textarea')).some((n) => {
-              const t = (n.textContent || n.getAttribute('placeholder') || '').trim();
-              return t === 'Ketik pesan';
-            });
-            const hasHeader = ptxt.includes(payload.header.name) && (probe.getBoundingClientRect().top - pRect.top) / scale < 55;
-            if (hasInput || hasHeader) break;
-            viewport = probe;
-            probe = probe.parentElement;
-          }
+        const rowContainer = (track && track !== scrollContainer && track.children.length >= expected.length)
+          ? track
+          : (track || scrollContainer);
+        const rowEls = Array.from(rowContainer.children).filter((c) => c.getBoundingClientRect().height > 2);
 
-          viewport.setAttribute('data-wacf-styled', '1');
-          viewport.style.overflow = 'hidden';
-          viewport.style.minHeight = '0px';
-          viewport.style.position = 'relative';
-
-          track.setAttribute('data-wacf-styled', '1');
-          const vpRect = viewport.getBoundingClientRect();
-          const viewportCssH = viewport.clientHeight || Math.round(vpRect.height / scale);
-          const trackRect = track.getBoundingClientRect();
-          const rowEls = Array.from(track.children).filter((c) => c.getBoundingClientRect().height > 2);
-
-          const rowTopCss = (idx) => {
+        if (rowEls.length > 0) {
+          const topCss = (idx) => {
             const el = rowEls[Math.max(0, Math.min(rowEls.length - 1, idx))];
-            return (el.getBoundingClientRect().top - trackRect.top) / scale;
+            return (el.getBoundingClientRect().top - scRect.top) / scale;
           };
-          const rowBottomCss = (idx) => {
+          const bottomCss = (idx) => {
             const el = rowEls[Math.max(0, Math.min(rowEls.length - 1, idx))];
-            return (el.getBoundingClientRect().bottom - trackRect.top) / scale;
+            return (el.getBoundingClientRect().bottom - scRect.top) / scale;
           };
-          const rowHeightCss = (idx) => {
+          const heightCss = (idx) => {
             const el = rowEls[Math.max(0, Math.min(rowEls.length - 1, idx))];
             return el.getBoundingClientRect().height / scale;
           };
 
-          if (rowEls.length > 0 && viewportCssH > 200) {
-            const fEnd = Math.min(rowEls.length - 1, Math.max(0, Number(payload.focusEndIdx || 0)));
-            let shiftCssY = 0;
-            if (payload.isFinalSlide || fEnd >= rowEls.length - 1) {
-              // Slide terakhir: jangkar bubble cliffhanger tepat 12px di atas bar Ketik pesan (0 ruang kosong bawah!)
-              shiftCssY = Math.max(0, rowBottomCss(fEnd) - (viewportCssH - 12));
-            } else {
-              // Slide 1..N-1: tampilkan ~45% bagian atas bubble pertama slide berikutnya terpotong natural di batas bar Ketik pesan!
-              const peekIdx = Math.min(rowEls.length - 1, fEnd + 1);
-              const pH = rowHeightCss(peekIdx);
-              const peekVis = Math.min(44, Math.max(24, Math.round(pH * 0.46)));
-              shiftCssY = Math.max(0, (rowTopCss(peekIdx) + peekVis) - viewportCssH);
-            }
-            if (shiftCssY > 1) {
-              track.style.transform = `translateY(-${Math.round(shiftCssY)}px)`;
-            }
-            scrollApplied = {
-              active: true,
-              shiftCssY: Math.round(shiftCssY),
-              viewportCssH: Math.round(viewportCssH),
-              rowsFound: rowEls.length,
-              focusEndIdx: fEnd,
-              isFinalSlide: Boolean(payload.isFinalSlide),
-            };
+          const fEnd = Math.min(rowEls.length - 1, Math.max(0, Number(payload.focusEndIdx || 0)));
+          let targetScroll = 0;
+          if (payload.isFinalSlide || fEnd >= rowEls.length - 1) {
+            targetScroll = Math.max(0, bottomCss(fEnd) - (vpCssH - 10));
+          } else {
+            const peekIdx = Math.min(rowEls.length - 1, fEnd + 1);
+            const pH = heightCss(peekIdx);
+            const peekVis = Math.min(40, Math.max(22, Math.round(pH * 0.46)));
+            targetScroll = Math.max(0, (topCss(peekIdx) + peekVis) - vpCssH);
           }
+          scrollContainer.scrollTop = Math.round(targetScroll);
+          // Bila targetScroll melebihi maxScroll (mis. pada Slide terakhir dengan teks singkat), geser halus via paddingTop/translateY agar tetap rapat ke bawah!
+          const actualScroll = scrollContainer.scrollTop;
+          const remainingBottomGap = (vpCssH - 12) - (bottomCss(fEnd));
+          if (payload.isFinalSlide && remainingBottomGap > 24) {
+            rowContainer.setAttribute('data-wacf-styled', '1');
+            rowContainer.style.transform = `translateY(${Math.round(remainingBottomGap)}px)`;
+          }
+          scrollApplied = {
+            active: true,
+            targetScroll: Math.round(targetScroll),
+            actualScroll: Math.round(actualScroll),
+            vpCssH,
+            rows: rowEls.length,
+            fEnd,
+            isFinal: Boolean(payload.isFinalSlide),
+          };
         }
       }
-    } catch (scrollErr) {
-      scrollApplied = { active: false, error: String(scrollErr) };
+    } catch (e) {
+      scrollApplied = { active: false, err: String(e) };
     }
 
     return {
