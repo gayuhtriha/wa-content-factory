@@ -128,24 +128,46 @@ def extract_json_object(text: str) -> dict[str, Any]:
     return json.loads(cleaned)
 
 
+_AI_TEXT_TRIGGER_SUBS: tuple[tuple[str, str], ...] = (
+    (r"\bparking\s+receipts?\b", "plain blank white folded paper corner"),
+    (r"\bthermal\s+receipts?\b", "plain blank white folded paper corner"),
+    (r"\bprinted\s+receipts?\b", "plain blank white folded paper corner"),
+    (r"\breceipts?\b", "plain blank folded paper corner"),
+    (r"\bparking\s+tickets?\b", "plain blank plastic card edge"),
+    (r"\btickets?\b", "plain blank card edge"),
+    (r"\binvoices?\b", "plain closed folder"),
+    (r"\bsticky\s+notes?\b", "plain blank yellow square"),
+    (r"\bhandwritten\s+notes?\b", "plain closed notebook"),
+    (r"\bwritten\s+notes?\b", "plain closed notebook"),
+    (r"\blicense\s+plates?\b", "dark vehicle bumper"),
+    (r"\bnumber\s+plates?\b", "dark vehicle bumper"),
+    (r"\bname\s*tags?\b", "plain lanyard clip"),
+    (r"\bprinted\s+(?:text|words|letters|numbers|characters|timestamps?)\b", "plain unprinted surface"),
+    (r"\breadable\s+(?:text|words|letters|numbers)\b", "plain unprinted surface"),
+    (r"\blegible\s+(?:text|words|letters|numbers)\b", "plain unprinted surface"),
+)
+
+
 def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> str:
     txt = str(full_prompt or "").strip()
     m = re.search(r"Scene:\s*(.+)$", txt, flags=re.S | re.I)
     core = m.group(1).strip() if m else txt[-420:].strip()
     core = re.sub(r"\s+", " ", core)[:420]
+    for pat, repl in _AI_TEXT_TRIGGER_SUBS:
+        core = re.sub(pat, repl, core, flags=re.I)
     if is_avatar:
         return (
             "Authentic unretouched Indonesian smartphone photo, 26mm mobile camera lens, deep depth of field "
             "(background completely in natural focus, zero fake DSLR bokeh), real natural skin texture or everyday "
             "Indonesian street/cafe/home environment, natural ambient light, unposed candid framing, "
-            f"zero studio backdrop, zero AI airbrushing, no text, no watermark: {core}"
+            f"zero studio backdrop, zero AI airbrushing, plain unprinted surfaces: {core}"
         )
     return (
         "Unedited raw smartphone camera photograph taken in Indonesia, 24mm wide-angle mobile lens, "
         "deep depth of field f/8 equivalent where foreground and background stay in real optical focus "
         "(zero fake creamy DSLR bokeh), authentic lived-in Indonesian physical textures and materials, "
-        "natural mobile HDR tone mapping, zero cinematic color grading, zero CGI smoothness, no text, "
-        f"no watermark: {core}"
+        "natural mobile HDR tone mapping, zero cinematic color grading, zero CGI smoothness, "
+        f"completely unprinted blank surfaces without any letters or signs: {core}"
     )
 
 
@@ -330,7 +352,7 @@ def _try_aihorde_free(concise_prompt: str, width: int, height: int) -> bytes | N
         if not job_id:
             return None
 
-        deadline = time.time() + 95.0
+        deadline = time.time() + 140.0
         check_url = f"https://aihorde.net/api/v2/generate/check/{job_id}"
         status_url = f"https://aihorde.net/api/v2/generate/status/{job_id}"
         is_done = False
@@ -364,6 +386,52 @@ def _try_aihorde_free(concise_prompt: str, width: int, height: int) -> bytes | N
         return None
     return None
 
+
+
+
+def _try_sdxl_lightning_free(concise_prompt: str, width: int, height: int) -> bytes | None:
+    """Layer Gratis Tambahan: Gradio Space SDXL-Lightning 4-Step ($0, kuota terpisah dari FLUX)."""
+    base = "https://caioxapelaum-sdxl-lightning-4step.hf.space"
+    for prefix in ("/gradio_api", ""):
+        call_url = f"{base}{prefix}/call/generate"
+        req = urllib.request.Request(
+            call_url,
+            data=json.dumps({"data": [concise_prompt[:360]]}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": BROWSER_UA},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=18) as resp:
+                sub = json.loads(resp.read().decode("utf-8"))
+            ev_id = sub.get("event_id")
+            if not ev_id:
+                continue
+            sse_req = urllib.request.Request(
+                f"{call_url}/{ev_id}",
+                headers={"Accept": "text/event-stream", "User-Agent": BROWSER_UA},
+                method="GET",
+            )
+            with urllib.request.urlopen(sse_req, timeout=45) as sse_resp:
+                sse_text = sse_resp.read().decode("utf-8", errors="replace")
+            for line in sse_text.splitlines():
+                if line.startswith("data:"):
+                    raw_json = line[5:].strip()
+                    if not raw_json or raw_json == "null":
+                        continue
+                    arr = json.loads(raw_json)
+                    if isinstance(arr, list) and arr and isinstance(arr[0], dict):
+                        img_url = arr[0].get("url") or (
+                            f"{base}{prefix}/file={arr[0]['path']}" if arr[0].get("path") else None
+                        )
+                        if img_url:
+                            dl_req = urllib.request.Request(img_url, headers={"User-Agent": BROWSER_UA}, method="GET")
+                            with urllib.request.urlopen(dl_req, timeout=25) as dl_resp:
+                                valid = _validate_and_normalize_photo_bytes(dl_resp.read(), width, height)
+                            if valid:
+                                return valid
+        except Exception:
+            continue
+    return None
 
 
 def _build_wikimedia_queries(prompt_text: str, is_avatar: bool) -> list[str]:
@@ -788,15 +856,16 @@ class GeminiRestGateway:
         concise = _extract_concise_scene_prompt(prompt, is_avatar=is_avatar)
 
         if is_avatar:
+            # Hemat 100% kuota ZeroGPU FLUX untuk foto bukti utama; avatar 36px memakai foto EXIF nyata / AI Horde dulu
             free_chain = [
-                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed, is_avatar=is_avatar)),
-                ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
                 ("wikimedia-exif-camera-free", lambda: _try_wikimedia_modern_camera_free(prompt, width, height, seed, True)),
+                ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
+                ("sdxl-lightning-free", lambda: _try_sdxl_lightning_free(concise, width, height)),
             ]
         else:
-            # Untuk foto bukti spesifik cerita, JANGAN jatuh ke banner watermark Pollinations atau foto stok ruangan acak
             free_chain = [
-                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed, is_avatar=is_avatar)),
+                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed, is_avatar=False)),
+                ("sdxl-lightning-free", lambda: _try_sdxl_lightning_free(concise, width, height)),
                 ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
             ]
         for provider_id, fn in free_chain:
