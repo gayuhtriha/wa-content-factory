@@ -175,10 +175,12 @@ def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> 
             f"authentic lived-in Indonesian street or home texture, amateur candid framing: {core}"
         )
     return (
-        "IMG_20261210_211408.jpg, raw casual Android smartphone camera snapshot in Indonesia, 24mm wide mobile lens "
-        "f/11 everything sharp from foreground floor tiles all the way to the back wall, harsh flat white fluorescent "
-        "ceiling tube lighting, ordinary lived-in Indonesian cement wall and 40x40cm ceramic tile grout with slight dust, "
-        f"slightly tilted handheld amateur framing, plain unprinted surfaces: {core}"
+        "IMG_20261210_211408.jpg, amateur off-center diagonal smartphone camera snapshot taken in an ordinary Indonesian "
+        "building (kos-kosan or local office), viewed from an awkward side angle near the wall (not centered, not symmetrical), "
+        "plain white 30x30cm Indonesian ceramic floor tiles with grey cement grout, dull cream painted cement wall with a black "
+        "electrical cable nailed along the baseboard and a white Broco plastic wall switch, flat 6500K cool white fluorescent "
+        "bulb overhead, everything from foreground floor tiles to far back wall in uniform sharp f/11 mobile phone focus, "
+        f"plain unprinted surfaces: {core}"
     )
 
 
@@ -231,6 +233,65 @@ def _validate_and_normalize_photo_bytes(
             return out_buf.getvalue()
     except Exception:
         return None
+
+
+def _try_flux_realism_lora_free(concise_prompt: str, width: int, height: int, seed: int) -> bytes | None:
+    """Layer Gratis Utama #0: DamarJati/FLUX.1-RealismLora ($0, spesialis foto HP kasual Indonesia non-simetris)."""
+    gw = max(512, min(1024, (width // 64) * 64))
+    gh = max(512, min(1024, (height // 64) * 64))
+    base = "https://damarjati-flux-1-realismlora.hf.space"
+    for prefix in ("/gradio_api", ""):
+        call_url = f"{base}{prefix}/call/run_lora"
+        payload = {
+            "data": [
+                concise_prompt,
+                2.5,
+                22,
+                False,
+                int(seed % 2147483647),
+                gw,
+                gh,
+                0.90,
+            ]
+        }
+        req = urllib.request.Request(
+            call_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": BROWSER_UA},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=18) as resp:
+                sub = json.loads(resp.read().decode("utf-8"))
+            ev_id = sub.get("event_id")
+            if not ev_id:
+                continue
+            sse_req = urllib.request.Request(
+                f"{call_url}/{ev_id}",
+                headers={"Accept": "text/event-stream", "User-Agent": BROWSER_UA},
+                method="GET",
+            )
+            with urllib.request.urlopen(sse_req, timeout=58) as sse_resp:
+                sse_text = sse_resp.read().decode("utf-8", errors="replace")
+            for line in sse_text.splitlines():
+                if line.startswith("data:"):
+                    raw_json = line[5:].strip()
+                    if not raw_json or raw_json == "null":
+                        continue
+                    arr = json.loads(raw_json)
+                    if isinstance(arr, list) and arr and isinstance(arr[0], dict):
+                        img_url = arr[0].get("url") or (
+                            f"{base}{prefix}/file={arr[0]['path']}" if arr[0].get("path") else None
+                        )
+                        if img_url:
+                            dl_req = urllib.request.Request(img_url, headers={"User-Agent": BROWSER_UA}, method="GET")
+                            with urllib.request.urlopen(dl_req, timeout=25) as dl_resp:
+                                valid = _validate_and_normalize_photo_bytes(dl_resp.read(), width, height)
+                            if valid:
+                                return valid
+        except Exception:
+            continue
+    return None
 
 
 def _try_hf_flux_schnell_free(
@@ -879,6 +940,7 @@ class GeminiRestGateway:
             ]
         else:
             free_chain = [
+                ("flux-realismlora-free", lambda: _try_flux_realism_lora_free(concise, width, height, seed)),
                 ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed, is_avatar=False)),
                 ("sdxl-lightning-free", lambda: _try_sdxl_lightning_free(concise, width, height)),
                 ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),

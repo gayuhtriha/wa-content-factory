@@ -274,7 +274,38 @@ const QA_CHECKS=[
   const inlineN=document.querySelectorAll('#lapisSPanel [onclick]').length;
   const ok=!!$('agentMessagesList')&&btnN===5&&inlineN===0&&$('agentMessagesList').textContent.indexOf('MSG-')>=0;
   QA_CHECK_DETAIL='filterBtns='+btnN+' • onclickInline='+inlineN;
-  return ok; }]
+  return ok; }],
+ ['v16.5 — Sistem Desain Apple Liquid Glass aktif (--mc-liquid-glass=1, backdrop-filter glassmorphism, & sakelar tema #themeSwitch 0 onclick)',()=>{
+  const cs=getComputedStyle(document.documentElement);
+  const flag=cs.getPropertyValue('--mc-liquid-glass').trim()==='1';
+  const sw=document.getElementById('themeSwitch');
+  const btns=document.querySelectorAll('[data-action="theme-set"]');
+  const inlineN=sw?sw.querySelectorAll('[onclick]').length:99;
+  const topCs=getComputedStyle(document.querySelector('.topbar'));
+  const bf=(topCs.backdropFilter||topCs.webkitBackdropFilter||'');
+  const blurOk=/blur/i.test(bf);
+  QA_CHECK_DETAIL='--mc-liquid-glass='+(flag?'1':'TIDAK')+' • tombol tema='+btns.length+' • backdrop-filter="'+bf+'" • onclickInline='+inlineN;
+  return flag&&!!sw&&btns.length===3&&inlineN===0&&blurOk; }],
+ ['v16.5 — Sakelar Tema Gelap <-> Terang <-> Auto berfungsi reaktif, kontras latar berubah nyata, & kembali bersih tanpa scroll horizontal',()=>{
+  if(!window.McTheme||typeof window.McTheme.setTheme!=='function') return false;
+  const prev=window.McTheme.getPref();
+  let bgLight='', bgDark='', attrLight='', attrDark='', noOv=false;
+  try{
+    window.McTheme.setTheme('light', true);
+    attrLight=document.documentElement.getAttribute('data-theme');
+    bgLight=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    const ovL=document.documentElement.scrollWidth<=window.innerWidth+1;
+    window.McTheme.setTheme('dark', true);
+    attrDark=document.documentElement.getAttribute('data-theme');
+    bgDark=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    const ovD=document.documentElement.scrollWidth<=window.innerWidth+1;
+    noOv=ovL&&ovD;
+  } finally {
+    window.McTheme.setTheme(prev, true);
+  }
+  const diffOk=attrLight==='light'&&attrDark==='dark'&&bgLight!==bgDark;
+  QA_CHECK_DETAIL='light="'+bgLight+'" vs dark="'+bgDark+'" • tanpa overflow di kedua tema='+(noOv?'ya':'TIDAK')+' • dipulihkan ke '+window.McTheme.getPref();
+  return diffOk&&noOv; }]
 ];
 function qaResults(){return QA_CHECKS.map(c=>{let ok=false;QA_CHECK_DETAIL='';try{ok=!!c[1]()}catch(e){ok=false}return{name:c[0],ok:ok,detail:QA_CHECK_DETAIL}})}
 function renderQa(){const res=qaResults();const pass=res.filter(r=>r.ok).length;const acts=new Set();document.querySelectorAll('[data-action]').forEach(el=>acts.add(el.getAttribute('data-action')));$('qaList').innerHTML=res.map(r=>'<div class="qaRow"><span>'+r.name+((r.detail)?'<br><span style="color:'+(r.ok?'var(--muted)':'var(--red)')+';font-size:11.5px">Rincian: '+r.detail+'</span>':'')+'</span><span class="tag '+(r.ok?'ok':'fail')+'">'+(r.ok?'PASS':'FAIL')+'</span></div>').join('');$('qaSummary').textContent='Hasil terakhir: '+pass+'/'+res.length+' PASS • diperiksa '+new Date().toLocaleTimeString('id-ID')+' • cakupan '+document.querySelectorAll('[data-action]').length+' elemen interaktif, '+acts.size+' aksi unik terikat handler.';return pass}
