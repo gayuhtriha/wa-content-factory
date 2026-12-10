@@ -457,25 +457,37 @@ class WaContentFactoryDagRunner:
                         f"adaptive camera physics={cam_grade}, authentic physical textures. "
                         f"ANTI-AI MANDATORY FIX: {repair_dir}\nScene: {re_plan['english_camera_scene']}"
                     )
-                    regen_res = self.llm.generate_evidence_image(
-                        prompt=re_prompt,
-                        out_path=img_path,
-                        width=896,
-                        height=1152,
-                        is_avatar=False,
-                        seed_offset=qa_attempt,
-                    )
-                    extra_cost_idr += self._record_llm_step(
-                        story_uuid=story_uuid,
-                        story_code=story_code,
-                        agent_name="visual-evidence:anti-ai-regen",
-                        res=regen_res,
-                        fx_rate=fx_rate,
-                        profile=profile,
-                        attempt=qa_attempt + 1,
-                        input_summary=f"Regenerasi anti-AI {img_id} pass #{qa_attempt + 1} (grade={cam_grade})",
-                        output_summary=f"Foto bukti diregenerasi ({regen_res.model_id})",
-                    )
+                    try:
+                        regen_res = self.llm.generate_evidence_image(
+                            prompt=re_prompt,
+                            out_path=img_path,
+                            width=768,
+                            height=1024,
+                            is_avatar=False,
+                            seed_offset=qa_attempt,
+                        )
+                        extra_cost_idr += self._record_llm_step(
+                            story_uuid=story_uuid,
+                            story_code=story_code,
+                            agent_name="visual-evidence:anti-ai-regen",
+                            res=regen_res,
+                            fx_rate=fx_rate,
+                            profile=profile,
+                            attempt=qa_attempt + 1,
+                            input_summary=f"Regenerasi anti-AI {img_id} pass #{qa_attempt + 1} (grade={cam_grade})",
+                            output_summary=f"Foto bukti diregenerasi ({regen_res.model_id})",
+                        )
+                    except Exception as regen_exc:
+                        self.repo.log_agent_run(
+                            story_uuid=story_uuid,
+                            story_code=story_code,
+                            agent_name="visual-evidence:anti-ai-regen",
+                            step_status="failed",
+                            attempt_number=qa_attempt + 1,
+                            input_summary=f"Regenerasi anti-AI {img_id} pass #{qa_attempt + 1}",
+                            output_summary=f"Gagal jaringan regenerasi: {str(regen_exc)[:220]}",
+                            model_id="image-fallback-chain",
+                        )
 
             if not photo_approved:
                 per_image_reports[img_id] = last_report

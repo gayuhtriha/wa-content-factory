@@ -191,22 +191,38 @@ def _validate_and_normalize_photo_bytes(
         return None
 
 
-def _try_hf_flux_schnell_free(concise_prompt: str, width: int, height: int, seed: int) -> bytes | None:
-    """Layer Gratis 1: HuggingFace Public Gradio Space FLUX.1-schnell ($0, dengan retry cooldown ZeroGPU)."""
-    gw = max(512, min(1024, (width // 64) * 64))
-    gh = max(512, min(1024, (height // 64) * 64))
-    spaces = [
-        "https://black-forest-labs-flux-1-schnell.hf.space",
-        "https://multimodalart-flux-1-merged.hf.space",
-    ]
-    for wave_idx, steps_try in enumerate((8, 4)):
+def _try_hf_flux_schnell_free(
+    concise_prompt: str,
+    width: int,
+    height: int,
+    seed: int,
+    *,
+    is_avatar: bool = False,
+) -> bytes | None:
+    """Layer Gratis 1: Multi-Space FLUX.1-schnell ($0, 4-step native hemat kuota ZeroGPU)."""
+    max_dim = 512 if is_avatar else 896
+    gw = max(512, min(max_dim, (width // 64) * 64))
+    gh = max(512, min(max_dim if is_avatar else 1024, (height // 64) * 64))
+    # Prioritaskan mirror aktif lalu space utama; 4-step native FLUX.1-schnell menjaga kuota ZeroGPU < 5 dtk/gambar
+    spaces = (
+        [
+            "https://evalstate-flux1-schnell.hf.space",
+            "https://black-forest-labs-flux-1-schnell.hf.space",
+        ]
+        if is_avatar
+        else [
+            "https://black-forest-labs-flux-1-schnell.hf.space",
+            "https://evalstate-flux1-schnell.hf.space",
+        ]
+    )
+    for wave_idx in range(2):
         if wave_idx == 1:
-            # Beri jeda pemulihan kuota ZeroGPU per-IP apabila baru saja membangkitkan avatar/percobaan sebelumnya
-            time.sleep(15.0)
+            time.sleep(10.0)
         for base in spaces:
             for prefix in ("/gradio_api", ""):
                 call_url = f"{base}{prefix}/call/infer"
-                payload = {"data": [concise_prompt, int((seed + wave_idx * 131) % 2147483647), False, gw, gh, steps_try]}
+                steps_use = 4
+                payload = {"data": [concise_prompt, int((seed + wave_idx * 137) % 2147483647), False, gw, gh, steps_use]}
                 req = urllib.request.Request(
                     call_url,
                     data=json.dumps(payload).encode("utf-8"),
@@ -279,23 +295,22 @@ def _try_pollinations_flux_free(concise_prompt: str, width: int, height: int, se
 
 
 def _try_aihorde_free(concise_prompt: str, width: int, height: int) -> bytes | None:
-    """Layer Gratis 3: AI Horde Direct (`aihorde.net`, 512x512 free-kudos anonymous key 0000000000)."""
-    # Penting: domain kanonis `aihorde.net` (tanpa 301 POST->GET) dan ukuran <= 512x512 agar gratis 0 kudos!
+    """Layer Gratis 2: AI Horde Direct (`aihorde.net`, poll `/check/` ringan lalu 1x `/status/` bebas HTTP 429)."""
     submit_url = "https://aihorde.net/api/v2/generate/async"
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
         "apikey": "0000000000",
-        "Client-Agent": "wa-content-factory:1.6.3:public",
+        "Client-Agent": "wa-content-factory:1.6.4:public",
         "User-Agent": BROWSER_UA,
     }
     payload = {
-        "prompt": concise_prompt + " ### cartoon, drawing, sketch, engraving, painting, text, watermark, vintage",
+        "prompt": concise_prompt + " ### cartoon, drawing, sketch, 3d render, cgi, bokeh, painting, text, watermark",
         "params": {
             "width": 512,
             "height": 512,
             "steps": 20,
-            "cfg_scale": 7.5,
+            "cfg_scale": 7.0,
             "n": 1,
         },
         "nsfw": False,
@@ -315,30 +330,40 @@ def _try_aihorde_free(concise_prompt: str, width: int, height: int) -> bytes | N
         if not job_id:
             return None
 
-        deadline = time.time() + 42.0
+        deadline = time.time() + 95.0
+        check_url = f"https://aihorde.net/api/v2/generate/check/{job_id}"
         status_url = f"https://aihorde.net/api/v2/generate/status/{job_id}"
+        is_done = False
         while time.time() < deadline:
-            time.sleep(3.5)
+            time.sleep(4.5)
+            c_req = urllib.request.Request(check_url, headers=headers, method="GET")
+            with urllib.request.urlopen(c_req, timeout=12) as c_resp:
+                chk = json.loads(c_resp.read().decode("utf-8"))
+            if chk.get("done"):
+                is_done = True
+                break
+            if chk.get("faulted") or chk.get("is_possible") is False:
+                return None
+
+        if is_done:
             s_req = urllib.request.Request(status_url, headers=headers, method="GET")
-            with urllib.request.urlopen(s_req, timeout=12) as s_resp:
+            with urllib.request.urlopen(s_req, timeout=18) as s_resp:
                 st_data = json.loads(s_resp.read().decode("utf-8"))
-            if st_data.get("done") and st_data.get("generations"):
+            if st_data.get("generations"):
                 img_field = st_data["generations"][0].get("img") or ""
                 if img_field.startswith("http"):
                     dl_req = urllib.request.Request(img_field, headers={"User-Agent": BROWSER_UA}, method="GET")
-                    with urllib.request.urlopen(dl_req, timeout=18) as dl_resp:
+                    with urllib.request.urlopen(dl_req, timeout=20) as dl_resp:
                         raw = dl_resp.read()
                 else:
                     raw = base64.b64decode(img_field)
                 valid = _validate_and_normalize_photo_bytes(raw, width, height)
                 if valid:
                     return valid
-                break
-            if st_data.get("faulted") or st_data.get("is_possible") is False:
-                break
     except Exception:
         return None
     return None
+
 
 
 def _build_wikimedia_queries(prompt_text: str, is_avatar: bool) -> list[str]:
@@ -615,7 +640,7 @@ class GeminiRestGateway:
                     "2) Write `english_camera_scene` (50-75 words) as a hyper-realistic real-world 24mm smartphone photograph in Indonesia: "
                     "   - Enforce smartphone optics: 24mm mobile lens, deep depth of field (background stays in realistic focus, NEVER fake creamy DSLR bokeh!). "
                     "   - Describe tangible Indonesian everyday materials & micro-clutter (40x40cm ceramic floor tiles with grey grout, painted cement walls, local wall switch, cables, sandals, HPL desk, plastic chair, rolling door, tropical asphalt, local signage/packaging without legible gibberish text). "
-                    "   - Match the lighting & blur strictly to the chosen `camera_grade`. "
+                    "   - CRITICAL DIALOGUE FIDELITY: Include EVERY specific physical object or clue mentioned by the characters in `Surrounding chat context` (do not omit secondary clues like wet floor marks, open drawer, mug, sandals, or ajar door!).    - Match the lighting & blur strictly to the chosen `camera_grade`. "
                     "   - STRICT ZERO-TEXT & ZERO-HANDS FRAMING RULE: Image models corrupt close-up text and hands! "
                     "     NEVER depict close-up readable receipts, notes, screens, license plates, or hands holding objects. "
                     "     Always stage a 95-130cm medium-wide environmental shot showing physical objects resting naturally "
@@ -764,14 +789,14 @@ class GeminiRestGateway:
 
         if is_avatar:
             free_chain = [
-                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed)),
+                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed, is_avatar=is_avatar)),
                 ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
                 ("wikimedia-exif-camera-free", lambda: _try_wikimedia_modern_camera_free(prompt, width, height, seed, True)),
             ]
         else:
             # Untuk foto bukti spesifik cerita, JANGAN jatuh ke banner watermark Pollinations atau foto stok ruangan acak
             free_chain = [
-                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed)),
+                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed, is_avatar=is_avatar)),
                 ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
             ]
         for provider_id, fn in free_chain:
