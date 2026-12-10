@@ -200,7 +200,7 @@ def build_anti_ai_repair_directive(flags: list[str], auditor_repair_note: str = 
         )
     if "FAKE_STUDIO_OR_CINEMATIC_LIGHTING" in flag_set or "FAKE_DSLR_SHALLOW_BOKEH" in flag_set:
         directives.append(
-            "CRITICAL FIX FOR OPTICS: Remove all background blur/bokeh and dramatic lighting! Use flat harsh 6500K "
+            "CRITICAL FIX FOR OPTICS: Keep entire room from floor tiles to back wall completely sharp at f/11! Use flat harsh 6500K "
             "overhead white LED/fluorescent tube light and 24mm wide-angle deep depth-of-field where background walls "
             "and floor tiles are completely sharp."
         )

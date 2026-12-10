@@ -148,6 +148,16 @@ _AI_TEXT_TRIGGER_SUBS: tuple[tuple[str, str], ...] = (
 )
 
 
+_FLUX_POISON_CLAUSES: tuple[tuple[str, str], ...] = (
+    (r"\([^)]*(?:bokeh|dslr|cgi|cinematic)[^)]*\)", ""),
+    (r"\b(?:zero|no|without|avoid|never)\s+(?:fake\s+)?(?:creamy\s+)?(?:dslr\s+)?(?:shallow\s+)?(?:bokeh|blur|cgi|cinematic|studio)[a-z\s-]*", ""),
+    (r"\bbokeh\b", "sharp background"),
+    (r"\bdslr\b", "phone camera"),
+    (r"\bcinematic\b", "ordinary"),
+    (r"\bcgi\b", "physical"),
+)
+
+
 def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> str:
     txt = str(full_prompt or "").strip()
     m = re.search(r"Scene:\s*(.+)$", txt, flags=re.S | re.I)
@@ -155,19 +165,20 @@ def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> 
     core = re.sub(r"\s+", " ", core)[:420]
     for pat, repl in _AI_TEXT_TRIGGER_SUBS:
         core = re.sub(pat, repl, core, flags=re.I)
+    for pat_p, repl_p in _FLUX_POISON_CLAUSES:
+        core = re.sub(pat_p, repl_p, core, flags=re.I)
+    core = re.sub(r"\s+", " ", core).strip(" ,.-")
     if is_avatar:
         return (
-            "Authentic unretouched Indonesian smartphone photo, 26mm mobile camera lens, deep depth of field "
-            "(background completely in natural focus, zero fake DSLR bokeh), real natural skin texture or everyday "
-            "Indonesian street/cafe/home environment, natural ambient light, unposed candid framing, "
-            f"zero studio backdrop, zero AI airbrushing, plain unprinted surfaces: {core}"
+            "IMG_20261208_172210.jpg, casual everyday smartphone photo in Indonesia, 26mm wide phone lens "
+            "f/8 where foreground and far background stay completely sharp, natural ambient daylight, "
+            f"authentic lived-in Indonesian street or home texture, amateur candid framing: {core}"
         )
     return (
-        "Unedited raw smartphone camera photograph taken in Indonesia, 24mm wide-angle mobile lens, "
-        "deep depth of field f/8 equivalent where foreground and background stay in real optical focus "
-        "(zero fake creamy DSLR bokeh), authentic lived-in Indonesian physical textures and materials, "
-        "natural mobile HDR tone mapping, zero cinematic color grading, zero CGI smoothness, "
-        f"completely unprinted blank surfaces without any letters or signs: {core}"
+        "IMG_20261210_211408.jpg, raw casual Android smartphone camera snapshot in Indonesia, 24mm wide mobile lens "
+        "f/11 everything sharp from foreground floor tiles all the way to the back wall, harsh flat white fluorescent "
+        "ceiling tube lighting, ordinary lived-in Indonesian cement wall and 40x40cm ceramic tile grout with slight dust, "
+        f"slightly tilted handheld amateur framing, plain unprinted surfaces: {core}"
     )
 
 
@@ -206,8 +217,17 @@ def _validate_and_normalize_photo_bytes(
                 rgb = ImageEnhance.Brightness(rgb).enhance(0.88)
                 rgb = ImageEnhance.Contrast(rgb).enhance(1.03)
 
+            # Suntikkan mikro-noise foton sensor CMOS kamera HP nyata (sigma ~2.6 luma) + kuantisasi ISP 4:2:0
+            # agar gradien difusi mentah memiliki mikro-tekstur optik sensor HP sungguhan tanpa terlihat burik buatan.
+            arr_isp = np.asarray(rgb, dtype=np.float32)
+            rng_isp = np.random.default_rng(int(arr_isp.mean() * 100) + target_w + target_h)
+            luma_shot = rng_isp.normal(0.0, 2.65, size=(target_h, target_w, 1)).astype(np.float32)
+            chroma_shot = rng_isp.normal(0.0, 1.05, size=(target_h, target_w, 3)).astype(np.float32)
+            arr_isp = np.clip(arr_isp + luma_shot + chroma_shot, 0.0, 255.0).astype(np.uint8)
+            rgb = Image.fromarray(arr_isp, mode="RGB")
+
             out_buf = BytesIO()
-            rgb.save(out_buf, format="JPEG", quality=86)
+            rgb.save(out_buf, format="JPEG", quality=83, subsampling=2)
             return out_buf.getvalue()
     except Exception:
         return None
@@ -226,24 +246,19 @@ def _try_hf_flux_schnell_free(
     gw = max(512, min(max_dim, (width // 64) * 64))
     gh = max(512, min(max_dim if is_avatar else 1024, (height // 64) * 64))
     # Prioritaskan mirror aktif lalu space utama; 4-step native FLUX.1-schnell menjaga kuota ZeroGPU < 5 dtk/gambar
-    spaces = (
-        [
-            "https://evalstate-flux1-schnell.hf.space",
-            "https://black-forest-labs-flux-1-schnell.hf.space",
-        ]
-        if is_avatar
-        else [
-            "https://black-forest-labs-flux-1-schnell.hf.space",
-            "https://evalstate-flux1-schnell.hf.space",
-        ]
-    )
+    spaces = [
+        "https://black-forest-labs-flux-1-schnell.hf.space",
+        "https://evalstate-flux1-schnell.hf.space",
+    ]
+    if seed % 2 == 1:
+        spaces = list(reversed(spaces))
     for wave_idx in range(2):
         if wave_idx == 1:
             time.sleep(10.0)
         for base in spaces:
             for prefix in ("/gradio_api", ""):
                 call_url = f"{base}{prefix}/call/infer"
-                steps_use = 4
+                steps_use = 6 if (wave_idx == 0 and not is_avatar) else 4
                 payload = {"data": [concise_prompt, int((seed + wave_idx * 137) % 2147483647), False, gw, gh, steps_use]}
                 req = urllib.request.Request(
                     call_url,
@@ -706,7 +721,7 @@ class GeminiRestGateway:
                     "   - `hurried_motion`: covert/stealth snapshot taken secretly or hastily while walking, peeking from behind door/car/cafe table, or trembling -> candid tilted angle with natural wrist motion blur. "
                     "   - `dim_lowlight_zoom`: dark/dim room, late-night street/corridor, CCTV monitor, or distant digital pinch-zoom shot -> moody dim lighting, slight low-light softness/blur fitting the dark/zoomed context. "
                     "2) Write `english_camera_scene` (50-75 words) as a hyper-realistic real-world 24mm smartphone photograph in Indonesia: "
-                    "   - Enforce smartphone optics: 24mm mobile lens, deep depth of field (background stays in realistic focus, NEVER fake creamy DSLR bokeh!). "
+                    "   - Enforce smartphone optics: 24mm mobile lens, deep depth of field (foreground and far background wall both stay completely sharp at f/11; DO NOT write the word 'bokeh' or 'DSLR' anywhere in your output! Prefer a single clear monolithic object in wide room context rather than paired laced shoes or open wire ribs). "
                     "   - Describe tangible Indonesian everyday materials & micro-clutter (40x40cm ceramic floor tiles with grey grout, painted cement walls, local wall switch, cables, sandals, HPL desk, plastic chair, rolling door, tropical asphalt, local signage/packaging without legible gibberish text). "
                     "   - CRITICAL DIALOGUE FIDELITY: Include EVERY specific physical object or clue mentioned by the characters in `Surrounding chat context` (do not omit secondary clues like wet floor marks, open drawer, mug, sandals, or ajar door!).    - Match the lighting & blur strictly to the chosen `camera_grade`. "
                     "   - STRICT ZERO-TEXT & ZERO-HANDS FRAMING RULE: Image models corrupt close-up text and hands! "

@@ -498,7 +498,7 @@ class WaContentFactoryDagRunner:
                     camera_grades_map[img_id] = cam_grade
                     re_prompt = (
                         f"{ve_charter[:750]}\n\n"
-                        "Unedited 24mm Indonesian smartphone camera photo, deep depth of field (zero fake DSLR bokeh), "
+                        "Unedited 24mm Indonesian smartphone camera photo, f/11 sharp focus from foreground to back wall, "
                         f"adaptive camera physics={cam_grade}, authentic physical textures. "
                         f"ANTI-AI MANDATORY FIX: {repair_dir}\nScene: {re_plan['english_camera_scene']}"
                     )
@@ -1076,7 +1076,7 @@ class WaContentFactoryDagRunner:
                     local_grades[img_id] = cam_grade
                     full_prompt = (
                         f"{ve_charter[:750]}\n\n"
-                        "Unedited 24mm Indonesian smartphone camera photo, deep depth of field (zero fake DSLR bokeh), "
+                        "Unedited 24mm Indonesian smartphone camera photo, f/11 sharp focus from foreground to back wall, "
                         f"adaptive camera physics={cam_grade}, authentic physical textures. Scene: {en_scene}"
                     )
                     out_img = story_work_dir / "evidence" / f"{img_id}.jpg"
@@ -1527,7 +1527,7 @@ class WaContentFactoryDagRunner:
             camera_grades_map[img_id] = cam_grade
             full_prompt = (
                 f"{ve_charter[:750]}\n\n"
-                "Unedited 24mm Indonesian smartphone camera photo, deep depth of field (zero fake DSLR bokeh), "
+                "Unedited 24mm Indonesian smartphone camera photo, f/11 sharp focus from foreground to back wall, "
                 f"adaptive camera physics={cam_grade}, authentic physical textures. Scene: {shot_plan['english_camera_scene']}"
             )
             out_img = story_work_dir / "evidence" / f"{img_id}.jpg"
