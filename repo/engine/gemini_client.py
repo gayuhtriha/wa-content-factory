@@ -192,59 +192,62 @@ def _validate_and_normalize_photo_bytes(
 
 
 def _try_hf_flux_schnell_free(concise_prompt: str, width: int, height: int, seed: int) -> bytes | None:
-    """Layer Gratis 1: HuggingFace Public Gradio Space FLUX.1-schnell ($0, tanpa API key)."""
-    # Bulatkan dimensi ke kelipatan 64 dalam rentang aman ZeroGPU (512..1024)
+    """Layer Gratis 1: HuggingFace Public Gradio Space FLUX.1-schnell ($0, dengan retry cooldown ZeroGPU)."""
     gw = max(512, min(1024, (width // 64) * 64))
     gh = max(512, min(1024, (height // 64) * 64))
     spaces = [
         "https://black-forest-labs-flux-1-schnell.hf.space",
+        "https://multimodalart-flux-1-merged.hf.space",
     ]
-    for steps_try in (8, 4):
-      for base in spaces:
-        for prefix in ("/gradio_api", ""):
-            call_url = f"{base}{prefix}/call/infer"
-            payload = {"data": [concise_prompt, int(seed % 2147483647), False, gw, gh, steps_try]}
-            req = urllib.request.Request(
-                call_url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json", "User-Agent": BROWSER_UA},
-                method="POST",
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    sub = json.loads(resp.read().decode("utf-8"))
-                ev_id = sub.get("event_id")
-                if not ev_id:
-                    continue
-                sse_req = urllib.request.Request(
-                    f"{call_url}/{ev_id}",
-                    headers={"Accept": "text/event-stream", "User-Agent": BROWSER_UA},
-                    method="GET",
+    for wave_idx, steps_try in enumerate((8, 4)):
+        if wave_idx == 1:
+            # Beri jeda pemulihan kuota ZeroGPU per-IP apabila baru saja membangkitkan avatar/percobaan sebelumnya
+            time.sleep(15.0)
+        for base in spaces:
+            for prefix in ("/gradio_api", ""):
+                call_url = f"{base}{prefix}/call/infer"
+                payload = {"data": [concise_prompt, int((seed + wave_idx * 131) % 2147483647), False, gw, gh, steps_try]}
+                req = urllib.request.Request(
+                    call_url,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "User-Agent": BROWSER_UA},
+                    method="POST",
                 )
-                with urllib.request.urlopen(sse_req, timeout=42) as sse_resp:
-                    sse_text = sse_resp.read().decode("utf-8", errors="replace")
-                img_url = None
-                for line in sse_text.splitlines():
-                    if line.startswith("data:"):
-                        raw_json = line[5:].strip()
-                        if not raw_json or raw_json == "null":
-                            continue
-                        arr = json.loads(raw_json)
-                        if isinstance(arr, list) and arr and isinstance(arr[0], dict):
-                            img_url = arr[0].get("url") or (
-                                f"{base}{prefix}/file={arr[0]['path']}" if arr[0].get("path") else None
-                            )
-                            if img_url:
-                                break
-                if img_url:
-                    dl_req = urllib.request.Request(img_url, headers={"User-Agent": BROWSER_UA}, method="GET")
-                    with urllib.request.urlopen(dl_req, timeout=25) as dl_resp:
-                        raw = dl_resp.read()
-                    valid = _validate_and_normalize_photo_bytes(raw, width, height)
-                    if valid:
-                        return valid
-            except Exception:
-                continue
+                try:
+                    with urllib.request.urlopen(req, timeout=18) as resp:
+                        sub = json.loads(resp.read().decode("utf-8"))
+                    ev_id = sub.get("event_id")
+                    if not ev_id:
+                        continue
+                    sse_req = urllib.request.Request(
+                        f"{call_url}/{ev_id}",
+                        headers={"Accept": "text/event-stream", "User-Agent": BROWSER_UA},
+                        method="GET",
+                    )
+                    with urllib.request.urlopen(sse_req, timeout=48) as sse_resp:
+                        sse_text = sse_resp.read().decode("utf-8", errors="replace")
+                    img_url = None
+                    for line in sse_text.splitlines():
+                        if line.startswith("data:"):
+                            raw_json = line[5:].strip()
+                            if not raw_json or raw_json == "null":
+                                continue
+                            arr = json.loads(raw_json)
+                            if isinstance(arr, list) and arr and isinstance(arr[0], dict):
+                                img_url = arr[0].get("url") or (
+                                    f"{base}{prefix}/file={arr[0]['path']}" if arr[0].get("path") else None
+                                )
+                                if img_url:
+                                    break
+                    if img_url:
+                        dl_req = urllib.request.Request(img_url, headers={"User-Agent": BROWSER_UA}, method="GET")
+                        with urllib.request.urlopen(dl_req, timeout=25) as dl_resp:
+                            raw = dl_resp.read()
+                        valid = _validate_and_normalize_photo_bytes(raw, width, height)
+                        if valid:
+                            return valid
+                except Exception:
+                    continue
     return None
 
 
@@ -613,8 +616,12 @@ class GeminiRestGateway:
                     "   - Enforce smartphone optics: 24mm mobile lens, deep depth of field (background stays in realistic focus, NEVER fake creamy DSLR bokeh!). "
                     "   - Describe tangible Indonesian everyday materials & micro-clutter (40x40cm ceramic floor tiles with grey grout, painted cement walls, local wall switch, cables, sandals, HPL desk, plastic chair, rolling door, tropical asphalt, local signage/packaging without legible gibberish text). "
                     "   - Match the lighting & blur strictly to the chosen `camera_grade`. "
-                    "   - ANTI-AI TEXT RULE: If a receipt, screen, note, or sign appears, shoot from 60-90cm angled distance, "
-                    "     crumpled/folded, or with slight motion/glare so tiny printed words are NOT magnified into gibberish AI letters! "
+                    "   - STRICT ZERO-TEXT & ZERO-HANDS FRAMING RULE: Image models corrupt close-up text and hands! "
+                    "     NEVER depict close-up readable receipts, notes, screens, license plates, or hands holding objects. "
+                    "     Always stage a 95-130cm medium-wide environmental shot showing physical objects resting naturally "
+                    "     on real Indonesian surfaces (e.g., half-open office drawer, keycard/keys, helmet, jacket, coffee mug, "
+                    "     wet shoes, ajar wooden door, corridor floor); if paper/receipt is mentioned, show only a tiny folded "
+                    "     blank-backed white paper corner tucked inside a drawer or under keys with ZERO visible printed letters! "
                     "   - NEVER use AI art buzzwords (cinematic, masterpiece, 8k, dramatic, bokeh, studio lighting). "
                     "Output JSON: {\"camera_grade\": \"clear_handheld\"|\"hurried_motion\"|\"dim_lowlight_zoom\", \"english_camera_scene\": \"...\"}"
                 ),
@@ -668,8 +675,8 @@ class GeminiRestGateway:
                 "8. CONTEXT_MISMATCH: objek utama foto melenceng jauh dari konteks percakapan.\n\n"
                 "Hitung skor 0-100 dari 4 komponen (masing-masing 0-25): optik_hp_24mm, tekstur_fisik_nyata, "
                 "bebas_artefak_ai, kesesuaian_konteks_indonesia. Syarat lulus: `ai_giveaways` WAJIB kosong `[]` "
-                f"DAN `image_qc_score` >= {min_pass}. Bila ditolak, isi `repair_instruction` (bahasa Inggris konkret "
-                "untuk membedah ulang komposisi/jarak kamera agar cacat AI tersebut hilang pada pemotretan ulang).\n"
+                f"DAN `image_qc_score` >= {min_pass}. Bila ditolak, isi `repair_instruction` (bahasa Inggris konkret untuk menjauhkan kamera ke 100cm environmental shot, "
+                "menghilangkan tangan/wajah close-up, dan melipat/menyembunyikan kertas agar TIDAK ADA teks cetak yang perlu digambar ulang).\n"
                 "Keluarkan JSON murni: {'passed': bool, 'verdict': 'REAL_CAMERA_PASS'|'AI_REJECTED', "
                 "'image_qc_score': int, 'breakdown': {'optik_hp_24mm': int, 'tekstur_fisik_nyata': int, "
                 "'bebas_artefak_ai': int, 'kesesuaian_konteks_indonesia': int}, 'ai_giveaways': [str], "
@@ -755,13 +762,18 @@ class GeminiRestGateway:
         seed = (int(hashlib.sha256(f"{prompt}:{out_path.name}".encode("utf-8")).hexdigest()[:8], 16) + int(seed_offset) * 7919) % 999983
         concise = _extract_concise_scene_prompt(prompt, is_avatar=is_avatar)
 
-        free_chain = [
-            ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed)),
-            ("pollinations-flux-free", lambda: _try_pollinations_flux_free(concise, width, height, seed)),
-            ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
-            ("openverse-flickr-camera-free", lambda: _try_openverse_flickr_camera_free(prompt, width, height, seed, is_avatar)),
-            ("wikimedia-exif-camera-free", lambda: _try_wikimedia_modern_camera_free(prompt, width, height, seed, is_avatar)),
-        ]
+        if is_avatar:
+            free_chain = [
+                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed)),
+                ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
+                ("wikimedia-exif-camera-free", lambda: _try_wikimedia_modern_camera_free(prompt, width, height, seed, True)),
+            ]
+        else:
+            # Untuk foto bukti spesifik cerita, JANGAN jatuh ke banner watermark Pollinations atau foto stok ruangan acak
+            free_chain = [
+                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed)),
+                ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
+            ]
         for provider_id, fn in free_chain:
             photo_bytes = fn()
             if photo_bytes:

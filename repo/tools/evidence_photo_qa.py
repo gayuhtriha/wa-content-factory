@@ -193,9 +193,10 @@ def build_anti_ai_repair_directive(flags: list[str], auditor_repair_note: str = 
 
     if "GIBBERISH_AI_TEXT" in flag_set:
         directives.append(
-            "CRITICAL FIX FOR TEXT: Do NOT shoot close-up readable printed text, receipts, screens, or signs! "
-            "Re-frame from a medium distance (70-100cm away) at an angled perspective or fold/cover fine print with "
-            "fingers/shadow/motion blur so NO readable letter blocks are visible."
+            "CRITICAL FIX FOR TEXT: Pull camera back to 95-120cm wide environmental 24mm view! "
+            "NEVER show close-up printed paper, receipts, screens, or signs with visible text lines. "
+            "If a paper slip/receipt is part of the scene, show it tiny, crumpled, or folded face-down blank white "
+            "inside a half-open drawer or tucked under keys/mug so ZERO letters or numbers exist in the image."
         )
     if "FAKE_STUDIO_OR_CINEMATIC_LIGHTING" in flag_set or "FAKE_DSLR_SHALLOW_BOKEH" in flag_set:
         directives.append(
@@ -224,7 +225,12 @@ def build_anti_ai_repair_directive(flags: list[str], auditor_repair_note: str = 
             "floors, painted cement walls, local plastic switch, tropical wooden door, or Indonesian street elements."
         )
     if auditor_repair_note:
-        directives.append(f"Auditor fix: {auditor_repair_note.strip()}")
+        # Cegah paradoks apabila auditor meminta huruf terbaca tajam pada generator difusi
+        low_note = auditor_repair_note.lower()
+        if "GIBBERISH_AI_TEXT" not in flag_set and not any(
+            bad_w in low_note for bad_w in ("legible", "readable", "close-up", "macro", "sharply focused text")
+        ):
+            directives.append(f"Auditor fix: {auditor_repair_note.strip()}")
     return " ".join(directives).strip()
 
 

@@ -228,6 +228,10 @@ memperingatkan slide kepenuhan, tanggapi dengan menggeser titik potong
 antar-slide atau memadatkan dialog — jangan mengabaikannya diam-diam;
 cantumkan di catatan serah terima bila peringatan sengaja tidak diikuti.
 
+## Aturan Bukti Foto Anti-AI (`image_brief_id` — WAJIB v16.4)
+
+Saat menyisipkan pesan `type: "image"`, tulis `image_brief_id` sebagai **bukti fisik visual-spasial jarak menengah (90–130 cm)** yang berbicara melalui posisi benda nyata di lingkungan Indonesia (misalnya: laci meja kantor terbuka sedikit dengan gantungan kunci/kartu akses terselip, helm atau sepatu basah di dekat pintu kos, cangkir kopi yang masih tersisa di meja rapat kosong, celah pintu kamar/gudang dengan lampu menyala dari dalam, atau kardus paket di kursi teras). **DILARANG** meminta foto close-up makro tulisan cetak kecil (seperti teks struk parkir, kuitansi, layar chat, atau plat nomor jarak dekat) karena kamera cepat/kompresi WA maupun generator visual merusak huruf kecil; bila ada kertas/dokumen di alur cerita, tampilkan kertasnya terlipat/terbalik dari jarak 1 meter di atas meja/laci, lalu biarkan tokoh mengetik isi temuannya di bubble chat.
+
 ## Revisi dari Quality Gate
 
 Jika menerima `revision_notes`, perbaiki **hanya** pesan/slide yang
