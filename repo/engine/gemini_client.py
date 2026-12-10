@@ -149,11 +149,14 @@ _AI_TEXT_TRIGGER_SUBS: tuple[tuple[str, str], ...] = (
 
 
 _FLUX_POISON_CLAUSES: tuple[tuple[str, str], ...] = (
-    (r"\([^)]*(?:bokeh|dslr|cgi|cinematic)[^)]*\)", ""),
-    (r"\b(?:zero|no|without|avoid|never)\s+(?:fake\s+)?(?:creamy\s+)?(?:dslr\s+)?(?:shallow\s+)?(?:bokeh|blur|cgi|cinematic|studio)[a-z\s-]*", ""),
+    (r"\([^)]*(?:bokeh|dslr|cgi|cinematic|blur|teal|fluorescent|eerie|horror|moody)[^)]*\)", ""),
+    (r"\b(?:zero|no|without|avoid|never)\s+(?:fake\s+)?(?:creamy\s+)?(?:dslr\s+)?(?:shallow\s+)?(?:bokeh|blur|cgi|cinematic|studio|teal|horror|moody)[a-z\s-]*", ""),
+    (r"\b(?:cool\s+white\s+)?fluorescent(?:\s+tube|\s+bulb|\s+lamp|\s+light)?\b", "neutral warm-white home ceiling LED bulb"),
+    (r"\b(?:dimly\s+lit|low[-\s]?light|moody\s+dim|pitch\s+dark|in\s+the\s+dark|dark\s+shadows?|heavy\s+shadows?|deep\s+shadows?)\b", "lit by ordinary neutral white home ceiling bulb"),
+    (r"\b(?:motion\s+blur|slight\s+blur|low[-\s]?light\s+softness|soft\s+focus|shallow\s+focus|blurred\s+background|blurry|out[-\s]of[-\s]focus)\b", "uniform sharp 24mm mobile focus"),
+    (r"\b(?:eerie|eerily|creepy|spooky|ominous|ominously|moody|gloomy|horror|mysterious|dramatic|dramatically|cinematic|noir|sinister|haunted|chilling|foreboding|unsettling|ghostly|supernatural|thriller|teal|cyan|greenish|color[-\s]?graded|atmospheric)\b", ""),
     (r"\bbokeh\b", "sharp background"),
     (r"\bdslr\b", "phone camera"),
-    (r"\bcinematic\b", "ordinary"),
     (r"\bcgi\b", "physical"),
 )
 
@@ -175,12 +178,12 @@ def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> 
             f"authentic lived-in Indonesian street or home texture, amateur candid framing: {core}"
         )
     return (
-        "IMG_20261210_211408.jpg, amateur off-center diagonal smartphone camera snapshot taken in an ordinary Indonesian "
-        "building (kos-kosan or local office), viewed from an awkward side angle near the wall (not centered, not symmetrical), "
-        "plain white 30x30cm Indonesian ceramic floor tiles with grey cement grout, dull cream painted cement wall with a black "
-        "electrical cable nailed along the baseboard and a white Broco plastic wall switch, flat 6500K cool white fluorescent "
-        "bulb overhead, everything from foreground floor tiles to far back wall in uniform sharp f/11 mobile phone focus, "
-        f"plain unprinted surfaces: {core}"
+        "IMG_20261210_194210.jpg, raw unedited casual smartphone camera photo taken inside an ordinary Indonesian "
+        "boarding house (kos-kosan) or local building, slightly awkward off-center handheld angle (not centered, not symmetrical), "
+        "natural true-to-life smartphone auto white balance under a standard neutral warm-white home ceiling LED bulb, "
+        "plain off-white 30x30cm Indonesian ceramic floor tiles with grey cement grout, dull cream painted plaster cement wall "
+        "with ordinary plastic wall switch and everyday clutter, uniform sharp f/11 mobile phone focus from foreground floor "
+        f"all the way to the back wall, plain unprinted surfaces: {core}"
     )
 
 
@@ -219,9 +222,21 @@ def _validate_and_normalize_photo_bytes(
                 rgb = ImageEnhance.Brightness(rgb).enhance(0.88)
                 rgb = ImageEnhance.Contrast(rgb).enhance(1.03)
 
+            # Koreksi Auto White Balance (AWB) ISP HP untuk menetralkan bias warna hijau/teal sinematik difusi
+            arr_isp = np.asarray(rgb, dtype=np.float32)
+            ch_means = arr_isp.mean(axis=(0, 1))
+            if (ch_means[1] - ch_means[0] > 4.5) and (ch_means[2] - ch_means[0] > 2.5):
+                gray_target = float(0.299 * ch_means[0] + 0.587 * ch_means[1] + 0.114 * ch_means[2])
+                gains = np.array([
+                    1.0 + 0.68 * ((gray_target / max(24.0, float(ch_means[0]))) - 1.0),
+                    1.0 + 0.68 * ((gray_target / max(24.0, float(ch_means[1]))) - 1.0),
+                    1.0 + 0.55 * ((gray_target / max(24.0, float(ch_means[2]))) - 1.0),
+                ], dtype=np.float32)
+                gains = np.clip(gains, 0.86, 1.18)
+                arr_isp = np.clip(arr_isp * gains.reshape((1, 1, 3)), 0.0, 255.0)
+
             # Suntikkan mikro-noise foton sensor CMOS kamera HP nyata (sigma ~2.6 luma) + kuantisasi ISP 4:2:0
             # agar gradien difusi mentah memiliki mikro-tekstur optik sensor HP sungguhan tanpa terlihat burik buatan.
-            arr_isp = np.asarray(rgb, dtype=np.float32)
             rng_isp = np.random.default_rng(int(arr_isp.mean() * 100) + target_w + target_h)
             luma_shot = rng_isp.normal(0.0, 2.65, size=(target_h, target_w, 1)).astype(np.float32)
             chroma_shot = rng_isp.normal(0.0, 1.05, size=(target_h, target_w, 3)).astype(np.float32)
@@ -779,9 +794,10 @@ class GeminiRestGateway:
                     "Read the raw scene brief and surrounding WhatsApp chat dialogue, then: "
                     "1) Choose `camera_grade` dynamically matching the story context (DO NOT be rigid): "
                     "   - `clear_handheld`: indoor/daylight close-or-medium shot taken calmly (receipt, object on table, phone/laptop screen, parcel, room in normal light) -> crisp modern phone camera clarity. "
-                    "   - `hurried_motion`: covert/stealth snapshot taken secretly or hastily while walking, peeking from behind door/car/cafe table, or trembling -> candid tilted angle with natural wrist motion blur. "
-                    "   - `dim_lowlight_zoom`: dark/dim room, late-night street/corridor, CCTV monitor, or distant digital pinch-zoom shot -> moody dim lighting, slight low-light softness/blur fitting the dark/zoomed context. "
-                    "2) Write `english_camera_scene` (50-75 words) as a hyper-realistic real-world 24mm smartphone photograph in Indonesia: "
+                    "   - `hurried_motion`: covert/stealth snapshot taken secretly or hastily while walking, peeking from behind door/car/cafe table, or trembling -> candid off-center tilted angle (downstream ISP adds motion physics). "
+                    "   - `dim_lowlight_zoom`: late-night corridor/room, CCTV monitor, or distant digital pinch-zoom context -> select this `camera_grade` tag so downstream ISP applies authentic low-light sensor physics. "
+                    "2) Write `english_camera_scene` (50-75 words) as a raw unedited 24mm smartphone photograph in Indonesia: "
+                    "   - CRITICAL ANTI-HORROR-TINT & ZERO-BLUR SOURCE RULE: Downstream renderer applies low-light/motion ISP effects later, so in `english_camera_scene` NEVER write 'moody', 'eerie', 'creepy', 'spooky', 'ominous', 'gloomy', 'dark shadows', 'fluorescent', 'teal', 'greenish', 'blur', or 'softness'! Even for night or mistis_pov stories, describe the space lit normally by an ordinary turned-on neutral warm-white home ceiling LED bulb with natural true-to-life smartphone auto white balance and 100% sharp f/11 foreground-to-background focus. "
                     "   - Enforce smartphone optics: 24mm mobile lens, deep depth of field (foreground and far background wall both stay completely sharp at f/11; DO NOT write the word 'bokeh' or 'DSLR' anywhere in your output! Prefer a single clear monolithic object in wide room context rather than paired laced shoes or open wire ribs). "
                     "   - Describe tangible Indonesian everyday materials & micro-clutter (40x40cm ceramic floor tiles with grey grout, painted cement walls, local wall switch, cables, sandals, HPL desk, plastic chair, rolling door, tropical asphalt, local signage/packaging without legible gibberish text). "
                     "   - CRITICAL DIALOGUE FIDELITY: Include EVERY specific physical object or clue mentioned by the characters in `Surrounding chat context` (do not omit secondary clues like wet floor marks, open drawer, mug, sandals, or ajar door!).    - Match the lighting & blur strictly to the chosen `camera_grade`. "

@@ -729,7 +729,7 @@ class WaContentFactoryDagRunner:
         lapis_s_pre = consolidate_open_messages_and_sla(self.repo)
 
         # ---- Anchor B-06: Prioritaskan Part lanjutan yang belum diproduksi sebelum premis baru ----
-        continuation_brief = None if story_code_hint else self.repo.get_next_pending_multipart_continuation()
+        continuation_brief = None if (story_code_hint or topic_hint) else self.repo.get_next_pending_multipart_continuation()
         rb_s2 = None
         if continuation_brief:
             selected_brief = dict(continuation_brief)
