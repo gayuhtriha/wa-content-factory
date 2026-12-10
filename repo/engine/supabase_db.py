@@ -12,6 +12,8 @@ Menyediakan antarmuka bebas-Muse untuk:
 """
 from __future__ import annotations
 
+import time
+
 import mimetypes
 import re
 import sys
@@ -585,7 +587,7 @@ class SupabaseRepository:
         if st not in (200, 201):
             raise RuntimeError(f"Unggah Storage gagal untuk {clean_key}: HTTP {st}: {body}")
         base = get_supabase_base_url(self.env_path)
-        return f"{base}/storage/v1/object/public/carousel-slides/{clean_key}"
+        return f"{base}/storage/v1/object/public/carousel-slides/{clean_key}?v={int(time.time())}"
 
     def list_agent_messages(self, status: str | None = "open", limit: int = 50) -> list[dict[str, Any]]:
         if self.offline:

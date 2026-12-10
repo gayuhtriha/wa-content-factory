@@ -2,6 +2,8 @@
 """Gerbang Persetujuan Manusia (Human Gate) Telegram — Album Carousel Lengkap (8-12 Slide) + Kartu 1-Klik."""
 from __future__ import annotations
 
+import time
+
 import sys
 from pathlib import Path
 from typing import Any
@@ -17,7 +19,11 @@ from telegram_hg_poller import process_decision  # noqa: E402
 
 def _split_media_group_batches(urls: list[str]) -> list[list[str]]:
     """Pecah daftar URL slide agar setiap batch sendMediaGroup berisi 2..10 gambar (bebas galat 1-item batch)."""
-    clean = [str(u).strip() for u in urls if str(u or "").strip()]
+    bust = int(time.time())
+    clean = [
+        (f"{str(u).strip()}&cb={bust}" if "?" in str(u) else f"{str(u).strip()}?v={bust}")
+        for u in urls if str(u or "").strip()
+    ]
     n = len(clean)
     if n == 0:
         return []

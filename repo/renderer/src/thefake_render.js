@@ -482,7 +482,41 @@ function buildTheFakeSlideState(script, slide, evidenceUris, avatars, slideIdx, 
 }
 
 async function injectSlideIntoTheFakePage(page, slidePayload) {
+  await page.mouse.move(0, 0).catch(() => {});
   await page.evaluate(() => {
+    // Pasang aturan tipografi Android WhatsApp asli (Roboto + geometricPrecision + subpixel kerning merata tanpa lompatan spasi!)
+    if (!document.getElementById('wacf-roboto-kerning-fix')) {
+      const stEl = document.createElement('style');
+      stEl.id = 'wacf-roboto-kerning-fix';
+      stEl.textContent = `
+        .preview-render-scope, .preview-render-scope * {
+          font-family: 'Roboto', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+          font-kerning: normal !important;
+          font-variant-ligatures: common-ligatures !important;
+          letter-spacing: 0px !important;
+          word-spacing: normal !important;
+          text-rendering: geometricPrecision !important;
+          -webkit-font-smoothing: antialiased !important;
+          font-synthesis: none !important;
+        }
+      `;
+      document.head.appendChild(stEl);
+    }
+    // Matikan transform: scale(...) pecahan pada pembungkus kanvas editor TheFake agar render 1.000x piksel bulat (1215x2160 @ 3x DPR)
+    const scopeEl = document.querySelector('.preview-render-scope');
+    if (scopeEl) {
+      let anc = scopeEl;
+      while (anc && anc !== document.body) {
+        const cs = window.getComputedStyle(anc);
+        if (cs.transform && cs.transform !== 'none') {
+          anc.style.transform = 'none';
+        }
+        if (cs.overflow === 'hidden' && anc !== scopeEl && anc.clientHeight < 760) {
+          anc.style.overflow = 'visible';
+        }
+        anc = anc.parentElement;
+      }
+    }
     for (const el of Array.from(document.querySelectorAll('[data-wacf-styled]'))) {
       el.style.transform = '';
       el.style.height = '';
@@ -963,17 +997,17 @@ async function renderCarouselViaTheFake(script, images, options) {
   const browser = await chromium.launch({
     executablePath: execPath,
     headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--font-render-hinting=none', '--enable-font-antialiasing'],
   });
 
   const filesBySize = { '9_16': [], '4_5': [] };
   const telemetry = [];
-  const stateLatch = { tryNativeExport: true };
+  const stateLatch = { tryNativeExport: false }; // Gunakan langsung kompositor GPU Skia Chromium 3x (bebas bug kerning <svg><foreignObject> html-to-image!)
 
   try {
     const context = await browser.newContext({
       userAgent: USER_AGENT,
-      viewport: { width: 1600, height: 1200 },
+      viewport: { width: 1920, height: 1600 },
       deviceScaleFactor: 3,
       acceptDownloads: true,
     });

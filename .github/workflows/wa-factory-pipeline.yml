@@ -48,8 +48,10 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install Python & Renderer Dependencies
+      - name: Install Python, Android Roboto Fonts & Renderer Dependencies
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-roboto fonts-noto-core fontconfig
+          fc-cache -f
           pip install --quiet pyyaml jsonschema pillow numpy
           cd renderer && npm ci
           npx playwright install --with-deps chromium
