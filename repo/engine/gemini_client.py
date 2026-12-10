@@ -179,9 +179,9 @@ def _extract_concise_scene_prompt(full_prompt: str, is_avatar: bool = False) -> 
     # 27-word (~33 CLIP tokens) raw Indonesian smartphone prefix locks CLIP-L into authentic chipped plaster + dirty ceramic grout
     # with ZERO bokeh, while {core} starts at token 34 well inside CLIP-L's 77-token window and SDXL's 360-char limit!
     return (
-        "IMG_20261210_194210.jpg, wide standing-distance 140cm amateur 24mm f/11 Indonesian smartphone room snapshot, "
-        "overhead bare white ceiling bulb, scuffed painted cement wall in sharp focus behind, 30x30 ceramic tile floor "
-        f"with dirty grey grout filling lower frame: {core}"
+        "IMG_20261210_194210.jpg, casual unedited off-center 24mm f/11 Indonesian smartphone snapshot from 140cm standing "
+        "distance, bright even everyday ceiling lighting, true-to-life smartphone auto white balance, uniform sharp focus "
+        f"from foreground floor to far background wall: {core}"
     )
 
 
