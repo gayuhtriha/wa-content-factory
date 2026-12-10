@@ -333,3 +333,9 @@ Catat ke `agent_run_logs` dengan `agent_name = 'Chat_Writer_Agent'`:
 
 Selalu isi `story_uuid`, `story_code`, `attempt_number`, `duration_ms`,
 `cost_estimate_idr` bila tersedia. Jangan menulis kredensial ke log.
+
+
+## Aturan Kreativitas Nama Kontak & Konsistensi Series (WAJIB — v16.6)
+
+- Isi `device_config.contact_name` dengan nama simpanan buku telepon WA Indonesia yang hidup dan sesuai hubungan (`contact_display_name` dari Brief), bukan nama tunggal generik yang berulang lintas genre.
+- Untuk kelanjutan `Part 2+` dalam `series_code` yang sama, pertahankan `device_config.contact_name` dan gaya bicara 100% identik dengan Part sebelumnya.

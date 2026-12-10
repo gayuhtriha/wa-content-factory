@@ -217,3 +217,10 @@ Catat ke `agent_run_logs` dengan `agent_name = 'Research_Brief_Agent'`:
 
 Selalu isi `story_code`, `attempt_number`, `duration_ms`,
 `cost_estimate_idr` bila tersedia. Jangan menulis kredensial ke log.
+
+
+## Aturan Kreativitas Nama Kontak & Foto Profil Persona (WAJIB — v16.6)
+
+1. **Dilarang Mengulang Nama Lintas Cerita & Lintas Niche**: Setiap cerita baru (`part_number = 1`) WAJIB memakai nama tokoh dan nama simpanan kontak WhatsApp (`contact_display_name`) yang kreatif, segar, dan belum pernah dipakai di daftar cerita terakhir (hindari nama klise berulang seperti `Dimas`, `Rian`, `Dito`, `Bayu`). Gunakan gaya penamaan kontak HP orang Indonesia asli sesuai konteks hubungan & niche (contoh `drama_detektif`: `Mbak Ratna Finance`, `Teh Wulan Laundry`, `Ko Hendra Supplier`, `Mas Aris Suami`; contoh `mistis_pov`: `Pak Yono Jaga Malam`, `Bu Haji Pemilik Kos`, `Nisa Kamar 07`, `Kang Asep Ojol`).
+2. **Foto Profil WhatsApp Kreatif Sesuai Persona (`avatar_visual_concept`)**: Rancang konsep foto profil WhatsApp keseharian Indonesia yang unik sesuai hobi/profesi/usia tokoh `them` dan kontras antara `mistis_pov` vs `drama_detektif`.
+3. **Pengecualian Khusus Series (`series_code` Sama)**: Apabila memproduksi `Part 2`, `Part 3`, dst. pada `series_code` yang sama dan masih satu konteks cerita, WAJIB mengunci nama kontak, nama tokoh, dan foto profil yang persis sama dengan Part 1.

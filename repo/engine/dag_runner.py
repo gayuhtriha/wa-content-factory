@@ -599,23 +599,50 @@ class WaContentFactoryDagRunner:
             except Exception:
                 pass
 
-        # 2) Bangkitkan foto profil WhatsApp kasual Indonesia sesuai karakter tokoh `them`
+        # 2) Bangkitkan foto profil WhatsApp kreatif & spesifik persona (BEDA total antara mistis_pov vs drama_detektif, terkunci per series_code)
+        niche_av = str(selected_brief.get("niche") or "drama_detektif")
         them_char = next(
             (c for c in (selected_brief.get("characters") or []) if isinstance(c, dict) and c.get("role") == "them"),
             {},
         )
         rel = str(them_char.get("relationship") or "kenalan sehari-hari")
+        custom_concept = str(selected_brief.get("avatar_visual_concept") or "").strip()
+
+        drama_dp_wheel = [
+            "Two plastic cups of iced milk coffee resting on a sunny wooden cafe table with tropical green leaves outside",
+            "Potted green monstera and blooming white orchid plants arranged neatly on a sunny Indonesian ceramic house porch",
+            "Fluffy orange tabby cat sleeping curled up on a woven rattan chair on a bright afternoon Indonesian terrace",
+            "Warm sunset skyline over Jakarta buildings photographed casually through a clean office glass window",
+            "Pastel flower bouquet wrapped in kraft paper resting on a dark fabric car passenger seat in natural daylight",
+            "Bowl of Indonesian meatball soup and iced tea glass on a casual wooden eatery table in daylight",
+            "Neat office workspace corner with a closed leather planner, stainless coffee tumbler, and eyeglasses in daylight",
+            "Calm tropical beach shoreline at golden sunset in Indonesia with gentle waves and distant horizon",
+        ]
+        mistis_dp_wheel = [
+            "Traditional wooden birdcage hanging under terracotta house eaves on a quiet misty Indonesian morning",
+            "Black hot coffee in a thick glass cup beside an ashtray on a worn wooden guardhouse table",
+            "Acoustic wooden guitar leaning against a plain cream bedroom wall next to a small stack of books",
+            "Full-face dark motorcycle helmet resting on a parked scooter seat on a quiet Indonesian residential lane at dusk",
+            "Misty green pine forest mountain hiking trail in West Java under soft overcast morning light",
+            "Aquarium tank with small glowing tropical fish in a quiet living room corner",
+            "Classic diecast toy car collection arranged on a simple wooden wall shelf",
+            "Raindrops on a car side window overlooking warm yellow streetlights on an Indonesian evening road",
+        ]
+        wheel = mistis_dp_wheel if niche_av == "mistis_pov" else drama_dp_wheel
+        idx_pick = sum(ord(c) for c in f"{safe_series}:{contact_name}") % len(wheel)
+        base_dp_scene = custom_concept if len(custom_concept) >= 20 else wheel[idx_pick]
+
         raw_av_brief = (
-            f"Foto profil WhatsApp kasual orang Indonesia sehari-hari untuk tokoh {contact_name} ({rel}): "
-            "potret candid non-studio alami di lingkungan keseharian Indonesia (teras, kafe lokal, kantor, "
-            "motor terparkir sore hari, atau aktivitas hobi kasual), pencahayaan alami tanpa polesan AI"
+            f"Casual everyday Indonesian WhatsApp profile picture for '{contact_name}' ({rel}, niche={niche_av}): "
+            f"{base_dp_scene}. Must be a natural non-studio smartphone photo WITHOUT close-up faces, hands, or printed text."
         )
         av_feedback = ""
         last_res: LlmCallResult | None = None
         for av_try in range(2):
-            av_plan = self.llm.plan_adaptive_camera_shot(raw_av_brief, is_avatar=True, anti_ai_feedback=av_feedback)
+            av_plan = self.llm.plan_adaptive_camera_shot(raw_av_brief, is_avatar=True, niche=niche_av, anti_ai_feedback=av_feedback)
+            planned_scene = str(av_plan.get("english_camera_scene") or base_dp_scene)
             last_res = self.llm.generate_evidence_image(
-                prompt=f"Scene: {av_plan['english_camera_scene']}",
+                prompt=f"Scene: {planned_scene}",
                 out_path=avatar_local,
                 width=768,
                 height=768,
@@ -627,7 +654,7 @@ class WaContentFactoryDagRunner:
             sig_qa = run_signal_forensics_qa(avatar_local, camera_grade="clear_handheld")
             vis_res = self.llm.audit_photo_anti_ai_forensics(
                 image_path=avatar_local,
-                scene_brief=raw_av_brief,
+                scene_brief=planned_scene,
                 camera_grade="clear_handheld",
                 is_avatar=True,
                 model_class=resolve_agent_model_class("visual-authenticity-qc", self.settings.model_profile),
@@ -710,6 +737,7 @@ class WaContentFactoryDagRunner:
         total_cost_idr = 0.0
         growth = self.repo.get_growth_memory()
         recent_topics = self.repo.get_recent_topics(days=30)
+        recent_ids = self.repo.get_recent_identities(days=45)
         effective_niche = (
             niche_override
             if niche_override in ("mistis_pov", "drama_detektif")
@@ -746,6 +774,10 @@ class WaContentFactoryDagRunner:
                     + (f"Arahan Latar/Tema Khusus Operator (WAJIB diikuti!): {topic_hint}\n" if topic_hint else "")
                     + f"Growth Memory: {json.dumps(growth, ensure_ascii=False)}\n"
                     f"Topik 30 hari terakhir (hindari duplikat): {json.dumps(recent_topics[:20], ensure_ascii=False)}\n"
+                    f"DAFTAR NAMA TOKOB/KONTAK YANG SUDAH TERPAKAI (DILARANG KERAS DIPAKAI LAGI UNTUK CERITA BARU!): {json.dumps(recent_ids['banned_root_names'], ensure_ascii=False)}\n"
+                    "ATURAN KREATIVITAS IDENTITAS WAJIB: Buat nama tokoh & nama kontak simpanan HP yang KREATIF, SEGAR, dan KONTEKSTUAL sesuai hubungan & niche "
+                    "(mis. untuk drama_detektif: 'Mbak Ratna Finance', 'Teh Wulan Laundry', 'Ko Hendra Supplier', 'Mas Aris Suami', 'Kak Nadya Tunangan', 'Bu Suryo Wali Kelas'; "
+                    "untuk mistis_pov: 'Pak Yono Jaga Malam', 'Bu Haji Pemilik Kos', 'Kang Asep Ojol', 'Nisa Kamar 07', 'Mas Fajar IGD'). Jangan pernah mengulang nama yang ada di daftar terpakai!\n"
                     "Keluarkan JSON {'candidates': [...]} berisi kandidat topik mikrofiksi chat WA Indonesia natural (1-on-1 DM)."
                 ),
                 use_search_grounding=not self.dry_run,
@@ -777,8 +809,12 @@ class WaContentFactoryDagRunner:
                         + f"Kandidat Tahap 1: {json.dumps(rb_s1.parsed_json, ensure_ascii=False)}\n"
                         f"Kode cerita saran: {suggested_code}\n"
                         f"{brief_feedback}"
-                        "Pilih 1 topik 1-on-1 DM terkuat (bukan grup chat!) dan keluarkan JSON {'selected': {'story_code', 'series_code', "
-                        "'part_number', 'niche', 'category', 'title', 'topic_summary', 'hypothesis_tested', "
+                        f"NAMA TERLARANG (sudah dipakai cerita lain, JANGAN dipakai!): {json.dumps(recent_ids['banned_root_names'], ensure_ascii=False)}\n"
+                        f"KONSEP FOTO PROFIL TERPAKAI (jangan kembar!): {json.dumps(recent_ids['used_avatar_concepts'][:12], ensure_ascii=False)}\n"
+                        "Pilih 1 topik 1-on-1 DM terkuat (bukan grup chat!) dengan nama kontak simpanan WA kreatif (`contact_display_name`, mis. 'Mbak Ratna Finance' / 'Teh Wulan Laundry' / 'Pak Yono Sekuriti') "
+                        "serta `avatar_visual_concept` (1 kalimat bahasa Inggris deskripsi foto profil WA keseharian Indonesia non-wajah-close-up tanpa teks yang mencerminkan hobi/pekerjaan/suasana khas tokoh `them` dan BEDA total antara horror vs drama). "
+                        "Keluarkan JSON {'selected': {'story_code', 'series_code', 'part_number', 'niche', 'category', 'title', 'topic_summary', "
+                        "'hypothesis_tested', 'contact_display_name', 'avatar_visual_concept', "
                         "'characters': [{'name','role':'me'|'them','relationship','voice_style'}], 'detective_detail'}}."
                     ),
                     temperature=0.45,
@@ -931,7 +967,7 @@ class WaContentFactoryDagRunner:
                     f"Mini-Arc Story Architect: {json.dumps(architect_plan.get('mini_arc') or {}, ensure_ascii=False)}\n"
                     f"Catatan Revisi Sebelumnya: {json.dumps(revision_notes, ensure_ascii=False)}\n"
                     + (f"Draf Naskah Sebelumnya (pertahankan bagian yang sudah valid, perbaiki HANYA poin Catatan Revisi!): {json.dumps(last_script_candidate, ensure_ascii=False)}\n" if last_script_candidate else "")
-                    + "ATURAN TEKNIS HP WAJIB: (1) Ini percakapan pribadi 1-on-1 DM (BUKAN grup chat), contact_name adalah nama 1 lawan bicara; "
+                    + "ATURAN TEKNIS HP WAJIB: (1) Ini percakapan pribadi 1-on-1 DM (BUKAN grup chat); isi `device_config.contact_name` dengan nama simpanan kontak WA Indonesia yang kreatif & kontekstual sesuai hubungan tokoh (gunakan `contact_display_name` dari Brief bila tersedia, DILARANG memakai nama klise Dimas/Rian/Dito kecuali kelanjutan series lama); "
                     "(2) status_bar.time di TIAP slide wajib sama atau +1..+2 menit dari timestamp pesan terakhir di slide itu (jaga semua slide di sisi jam yang sama mis. 22:10..22:55 agar tidak selisih 1439 menit!); "
                     "(3) battery_percent JANGAN turun tepat 1% di setiap slide (variasikan natural mis. 44,44,43,41,41,40,38,38,37); "
                     "(4) JANGAN taruh date_divider di awal slide 1 (renderer otomatis menggambarnya); bila butuh date_divider tengah malam wajib pakai field date_label; "
@@ -966,6 +1002,23 @@ class WaContentFactoryDagRunner:
             script_candidate = _normalize_writer_script_candidate(
                 cw_res.parsed_json or {}, story_code=story_code, part_number=part_number
             )
+            dev_cfg = script_candidate.setdefault("device_config", {})
+            existing_series_id = (recent_ids.get("series_map") or {}).get(series_code_val)
+            if part_number > 1 and existing_series_id and existing_series_id.get("contact_name"):
+                # Kunci konsistensi 100% nama kontak untuk Part lanjutan dalam series_code yang sama!
+                dev_cfg["contact_name"] = existing_series_id["contact_name"]
+            else:
+                pref_cname = str(selected_brief.get("contact_display_name") or "").strip()
+                cur_cname = str(dev_cfg.get("contact_name") or "").strip()
+                banned_low = {b.lower() for b in (recent_ids.get("banned_root_names") or [])}
+                cur_tokens = ["".join(ch for ch in t if ch.isalpha()).lower() for t in cur_cname.split()]
+                # Bila penulis masih menulis nama generik pendek atau tabrakan dengan nama terpakai, promosikan contact_display_name kreatif dari brief!
+                if pref_cname and (not cur_cname or len(cur_cname.split()) == 1 or any(t in banned_low for t in cur_tokens if len(t) >= 3)):
+                    if not any(
+                        "".join(ch for ch in pt if ch.isalpha()).lower() in {"dimas", "rian", "dito", "bayu", "bima"}
+                        for pt in pref_cname.split()
+                    ):
+                        dev_cfg["contact_name"] = pref_cname
             last_script_candidate = script_candidate
             script_path.write_text(json.dumps(script_candidate, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -1400,7 +1453,8 @@ class WaContentFactoryDagRunner:
         if not autopilot_enabled:
             updated_story = self.repo.update_story(story_uuid, {"status": "pending_human"})
             # Kirim pratinjau 9:16 ke kartu Telegram agar terbaca tajam proporsi layar ponsel penuh di HP!
-            preview_first = (uploaded_assets["9_16"] or uploaded_assets["4_5"] or [None])[0]
+            full_916_slides = list(uploaded_assets["9_16"] or uploaded_assets["4_5"] or [])
+            preview_first = (full_916_slides or [None])[0]
             tg_info = send_human_gate_card(
                 story_row=updated_story,
                 qc_score=final_qc_score,
@@ -1408,6 +1462,7 @@ class WaContentFactoryDagRunner:
                 visual_score=final_visual_score,
                 estimated_cost_idr=total_cost_idr,
                 preview_url=preview_first,
+                slide_urls=full_916_slides,
                 dry_run=self.dry_run,
                 env_path=self.settings.env_path,
             )
@@ -1597,10 +1652,12 @@ class WaContentFactoryDagRunner:
         self.repo.update_story(story_uuid, {"status": "approved", "slide_assets": uploaded_assets, "public_image_urls": uploaded_assets["4_5"]})
         if not autopilot_enabled:
             updated_story = self.repo.update_story(story_uuid, {"status": "pending_human"})
+            full_916_resume = list(uploaded_assets["9_16"] or uploaded_assets["4_5"] or [])
             tg_info = send_human_gate_card(
                 story_row=updated_story, qc_score=final_qc_score, hook_score=final_hook_score,
                 visual_score=final_visual_score, estimated_cost_idr=total_cost_idr,
-                preview_url=(uploaded_assets["9_16"] or uploaded_assets["4_5"] or [None])[0],
+                preview_url=(full_916_resume or [None])[0],
+                slide_urls=full_916_resume,
                 dry_run=False, env_path=self.settings.env_path,
             )
             final_status = "pending_human"

@@ -172,6 +172,67 @@ class SupabaseRepository:
         )
         return rows if (st == 200 and isinstance(rows, list)) else []
 
+    def get_recent_identities(self, days: int = 45) -> dict[str, Any]:
+        """Ambil daftar nama kontak, nama tokoh, dan konsep foto profil yang sudah dipakai agar cerita baru selalu segar & beda antar-niche (kecuali kelanjutan series_code yang sama)."""
+        honorifics = {
+            "pak", "bu", "ibu", "bapak", "mas", "mbak", "mba", "bang", "teh", "kang", "ko", "koh",
+            "ci", "cik", "kak", "dr", "dok", "admin", "pos", "satpam", "sekuriti", "penjaga", "kos",
+            "kamar", "lantai", "lt", "hrd", "finance", "legal", "ojol", "kurir", "driver", "suami", "istri",
+        }
+        if self.offline:
+            raw_rows = list(self.offline.stories.values())
+        else:
+            cutoff = (now_wib() - timedelta(days=days)).isoformat()
+            st, data = supabase_request(
+                "GET",
+                f"/rest/v1/stories?select=story_code,part_number,niche,brief_json,script_json,status&created_at=gte.{cutoff}&order=created_at.desc&limit=60",
+                role="service_role",
+                env_path=self.env_path,
+            )
+            raw_rows = data if (st == 200 and isinstance(data, list)) else []
+
+        used_full_contacts: list[str] = []
+        used_root_names: set[str] = {"Dimas", "Rian", "Dito", "Bayu", "Bima"}
+        used_avatars: list[str] = []
+        series_map: dict[str, dict[str, Any]] = {}
+
+        for r in raw_rows:
+            bjson = r.get("brief_json") or {}
+            sjson = r.get("script_json") or {}
+            if not isinstance(bjson, dict):
+                bjson = {}
+            if not isinstance(sjson, dict):
+                sjson = {}
+            scode = str(bjson.get("series_code") or "").strip()
+            cname = str(((sjson.get("device_config") or {}).get("contact_name")) or bjson.get("contact_display_name") or "").strip()
+            av_c = str(bjson.get("avatar_visual_concept") or "").strip()
+            if cname and cname not in used_full_contacts:
+                used_full_contacts.append(cname)
+            if av_c and av_c not in used_avatars:
+                used_avatars.append(av_c)
+            for ch in (bjson.get("characters") or []):
+                if isinstance(ch, dict) and ch.get("name"):
+                    nm = str(ch["name"]).strip()
+                    if nm and nm not in used_full_contacts:
+                        used_full_contacts.append(nm)
+            for text_nm in [cname] + [str((c or {}).get("name") or "") for c in (bjson.get("characters") or []) if isinstance(c, dict)]:
+                for tok in text_nm.replace(".", " ").replace("-", " ").split():
+                    clean_tok = "".join(ch_c for ch_c in tok if ch_c.isalpha())
+                    if len(clean_tok) >= 3 and clean_tok.lower() not in honorifics:
+                        used_root_names.add(clean_tok.capitalize())
+            if scode and cname and scode not in series_map:
+                series_map[scode] = {
+                    "contact_name": cname,
+                    "avatar_visual_concept": av_c,
+                    "characters": bjson.get("characters") or [],
+                }
+        return {
+            "used_contact_names": used_full_contacts[:35],
+            "banned_root_names": sorted(used_root_names)[:45],
+            "used_avatar_concepts": used_avatars[:25],
+            "series_map": series_map,
+        }
+
     # ------------------------------------------------------------------ Anomaly Pause (Anchor A6)
     def evaluate_platform_anomalies(self) -> dict[str, Any]:
         """Anchor A6 dua kasus terpisah:

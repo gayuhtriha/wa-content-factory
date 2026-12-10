@@ -959,11 +959,12 @@ class GeminiRestGateway:
         concise = _extract_concise_scene_prompt(prompt, is_avatar=is_avatar)
 
         if is_avatar:
-            # Hemat 100% kuota ZeroGPU FLUX untuk foto bukti utama; avatar 36px memakai foto EXIF nyata / AI Horde dulu
+            # Bangkitkan foto profil WA kreatif spesifik persona via Space 4-step cepat (terpisah dari Space RealismLoRA foto bukti!)
             free_chain = [
-                ("wikimedia-exif-camera-free", lambda: _try_wikimedia_modern_camera_free(prompt, width, height, seed, True)),
-                ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
+                ("hf-flux-schnell-free", lambda: _try_hf_flux_schnell_free(concise, width, height, seed, is_avatar=True)),
+                ("flux-realismlora-free", lambda: _try_flux_realism_lora_free(concise, width, height, seed)),
                 ("sdxl-lightning-free", lambda: _try_sdxl_lightning_free(concise, width, height)),
+                ("aihorde-sd-free", lambda: _try_aihorde_free(concise, width, height)),
             ]
         else:
             free_chain = [
