@@ -358,3 +358,8 @@ Catat ke `agent_run_logs` dengan `agent_name = 'Quality_Gate_Agent'`:
 
 Selalu isi `story_uuid`, `story_code`, `attempt_number`, `duration_ms`,
 `cost_estimate_idr` bila tersedia. Jangan menulis kredensial ke log.
+
+
+## Audit Kewajaran Jeda Waktu Aksi Fisik (`teknis_hp` — v16.7)
+
+- Periksa selisih `timestamp` setiap kali tokoh pamit mengecek ruangan/lantai lain, mencari barang, atau memotret foto bukti. Apabila tokoh berjalan ke tempat lain lalu melapor kembali dalam `0–1` menit (teleportasi tidak masuk akal), kurangi skor `teknis_hp` secara tegas dan minta penambahan jeda `3–8` menit pada `revision_notes`.

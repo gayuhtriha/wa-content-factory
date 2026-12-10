@@ -339,3 +339,9 @@ Selalu isi `story_uuid`, `story_code`, `attempt_number`, `duration_ms`,
 
 - Isi `device_config.contact_name` dengan nama simpanan buku telepon WA Indonesia yang hidup dan sesuai hubungan (`contact_display_name` dari Brief), bukan nama tunggal generik yang berulang lintas genre.
 - Untuk kelanjutan `Part 2+` dalam `series_code` yang sama, pertahankan `device_config.contact_name` dan gaya bicara 100% identik dengan Part sebelumnya.
+
+
+## Hukum Fisika Jeda Waktu Aksi Nyata & Kepadatan Layar Scroll (WAJIB — v16.7)
+
+1. **Jeda Timestamp Sesuai Aksi Fisik**: Dilarang membalas instan (`+0..1` menit) apabila tokoh baru saja pamit melakukan aksi fisik! Mengecek laci/memotret bukti di tempat wajib jeda `+2..4` menit; berjalan pindah ruangan, naik/turun tangga, keluar ke lorong/pos satpam/parkiran wajib jeda `+4..9` menit (sangat dianjurkan menyisipkan chat tokoh yang menunggu seperti `'eh kok lama bgt?'` sesudah beberapa menit).
+2. **Kepadatan Layar Penuh (5–7 Bubble per Slide)**: Tulis rata-rata 5–7 bubble per slide agar tangkapan layar WhatsApp selalu padat hingga bagian bawah layar seperti percakapan panjang yang sedang di-scroll.

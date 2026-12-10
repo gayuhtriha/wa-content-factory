@@ -286,6 +286,18 @@ def check_mechanics(script, rep, max_images):
                         "pesan `me` sebelum balasan `them` terakhir wajib "
                         "read_status=read (hukum centang monoton)")
 
+    # --- kewajaran jeda waktu aksi fisik (v16.7: jalan mengecek lokasi / memotret bukti tidak instan 0 menit)
+    move_words = ("cek ke ", "ngecek ke", "jalan ke", "naik ke", "turun ke", "ke lantai", "ke depan", "ke ruang", "ke kamar", "ke gudang", "fotoin")
+    for idx_m in range(len(flat) - 1):
+        cur_m, nxt_m = flat[idx_m], flat[idx_m + 1]
+        ct_low = (cur_m.get("content") or "").lower()
+        nxt_ct = (nxt_m.get("content") or "").strip()
+        if any(mw in ct_low for mw in move_words) and not nxt_ct.startswith("*"):
+            if cur_m.get("timestamp") and nxt_m.get("timestamp"):
+                gap_m = to_minutes(nxt_m["timestamp"]) - to_minutes(cur_m["timestamp"])
+                if 0 <= gap_m < 2 and nxt_m.get("sender") == cur_m.get("sender"):
+                    rep.warn(nxt_m.get("id", "?"), f"aksi fisik ('{ct_low[:28]}...') dibalas pengirim yang sama dalam {gap_m} menit — wajib jeda realistis >= 2-5 menit")
+
     # --- kuota typo: koreksi `*` tepat 1-2, berurutan sesudah bubble
     #     pengirim yang sama (riwayat dikecualikan dari kuota)
     corrections = []

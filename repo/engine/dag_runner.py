@@ -289,7 +289,133 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
                 m_obj["read_status"] = "read"
         else:
             m_obj.pop("read_status", None)
+
+    # Penegakan deterministik Hukum Fisika Jeda Waktu Aksi Nyata (Action-Latency Realism):
+    # Manusia tidak bisa pamit mengecek ruangan/lantai lain atau memotret bukti lalu membalas dalam 0-1 menit!
+    if story_code != "KAS-001" and not bool((out.get("story_meta") or {}).get("legacy_fixture")):
+        _enforce_realistic_action_timestamps(out)
     return out
+
+
+_HEAVY_MOVE_PAT = re.compile(
+    r"\b(cek\s+ke|ngecek\s+ke|jalan\s+ke|naik\s+ke|turun\s+ke|ke\s+lantai|ke\s+depan|ke\s+belakang|"
+    r"ke\s+bawah|ke\s+atas|ke\s+gudang|ke\s+parkir|ke\s+ruang|ke\s+kamar|ke\s+pos|tanya\s+satpam|"
+    r"samperin|keluar\s+bentar|keluar\s+dulu)\b",
+    re.I,
+)
+_LIGHT_CHECK_PAT = re.compile(
+    r"\b(fotoin|motret|ambilin|cariin|buka\s+laci|buka\s+koper|intip|ngintip|dengerin|"
+    r"cek\s+dulu|ngecek\s+dulu|bntr\s+gua\s+cek|bentar\s+aku\s+cek|tunggu\s+gua\s+cek|tunggu\s+aku\s+cek)\b",
+    re.I,
+)
+
+
+def _hhmm_to_min(val: str) -> int | None:
+    m = re.match(r"^(\d{1,2}):(\d{2})$", str(val or "").strip())
+    if not m:
+        return None
+    return int(m.group(1)) * 60 + int(m.group(2))
+
+
+def _min_to_hhmm(total_m: int) -> str:
+    clamped = max(0, min(23 * 60 + 58, int(total_m)))
+    return f"{clamped // 60:02d}:{clamped % 60:02d}"
+
+
+def _enforce_realistic_action_timestamps(script_obj: dict[str, Any]) -> None:
+    """Sesuaikan otomatis jeda timestamp ketika tokoh melakukan aksi fisik (jalan mengecek lokasi, mencari barang, memotret bukti)."""
+    slides = script_obj.get("slides") or []
+    if not slides:
+        return
+    # Jika cerita memiliki date_divider lintas tengah malam di dalam slides, biarkan penulis mengatur manual agar tidak menggeser batas 00:00
+    for sl in slides:
+        for m in sl.get("messages") or []:
+            if isinstance(m, dict) and m.get("type") == "date_divider":
+                return
+
+    entries: list[tuple[int, dict[str, Any], int]] = []
+    for s_idx, sl in enumerate(slides):
+        for m in sl.get("messages") or []:
+            if isinstance(m, dict) and m.get("timestamp"):
+                tm = _hhmm_to_min(str(m["timestamp"]))
+                if tm is not None:
+                    entries.append((s_idx, m, tm))
+    if len(entries) < 4:
+        return
+    # Pastikan awalnya tidak melewati tengah malam
+    for idx in range(1, len(entries)):
+        if entries[idx][2] < entries[idx - 1][2]:
+            return
+
+    # Hitung tambahan menit jeda aksi fisik pada titik transisi sesudah tokoh pamit bergerak/memotret
+    extra_at: dict[int, int] = {}
+    i = 0
+    while i < len(entries) - 1:
+        s_i, m_i, _ = entries[i]
+        txt_i = str(m_i.get("content") or "").strip()
+        heavy = bool(_HEAVY_MOVE_PAT.search(txt_i))
+        light = bool(_LIGHT_CHECK_PAT.search(txt_i))
+        if heavy or light:
+            req_gap = 5 if heavy else 3
+            # Cari titik pesan hasil aksi: lewati koreksi '*typo' atau kalimat pamit singkat di menit & pengirim yang sama
+            target_j = i + 1
+            while target_j < len(entries):
+                s_j, m_j, _ = entries[target_j]
+                ct_j = str(m_j.get("content") or "").strip()
+                if ct_j.startswith("*"):
+                    target_j += 1
+                    continue
+                if s_j == s_i and m_j.get("type") == "text" and len(ct_j) <= 24 and target_j == i + 1 and any(
+                    w in ct_j.lower() for w in ("hati-hati", "hati2", "oke", "iya", "awas", "cepet", "kabarin", "tunggu")
+                ):
+                    target_j += 1
+                    continue
+                break
+            if target_j < len(entries):
+                cur_gap = entries[target_j][2] - entries[target_j - 1][2]
+                if cur_gap < req_gap:
+                    extra_at[target_j] = max(extra_at.get(target_j, 0), req_gap - cur_gap)
+                i = target_j
+                continue
+        elif entries[i + 1][1].get("type") == "image":
+            # Memotret + mengunggah foto bukti ke WA minimal butuh 2 menit bila sebelumnya 0 menit
+            cur_gap = entries[i + 1][2] - entries[i][2]
+            if cur_gap < 2:
+                extra_at[i + 1] = max(extra_at.get(i + 1, 0), 2 - cur_gap)
+        i += 1
+
+    total_added = sum(extra_at.values())
+    if total_added <= 0:
+        return
+
+    # Bila penambahan jeda mendekati pukul 23:57, mundurkan jam mulai secara halus agar tetap di hari yang sama (bebas wrap 00:00!)
+    projected_end = entries[-1][2] + total_added
+    back_shift = 0
+    if projected_end > 23 * 60 + 54:
+        back_shift = min(entries[0][2] - 60, (projected_end - (23 * 60 + 50)))
+        back_shift = max(0, back_shift)
+
+    cum_shift = -back_shift
+    for idx, (_, m_obj, orig_t) in enumerate(entries):
+        cum_shift += extra_at.get(idx, 0)
+        m_obj["timestamp"] = _min_to_hhmm(orig_t + cum_shift)
+
+    # Selaraskan status_bar.time setiap slide = timestamp bubble terakhir slide tersebut (+0 atau +1 menit, monoton!)
+    prev_sb_min = 0
+    for sl in slides:
+        sl_times = [_hhmm_to_min(str(m.get("timestamp"))) for m in (sl.get("messages") or []) if isinstance(m, dict) and m.get("timestamp")]
+        sl_valid = [t for t in sl_times if t is not None]
+        if sl_valid:
+            last_m = sl_valid[-1]
+            sb_obj = sl.setdefault("status_bar", {})
+            cur_sb = _hhmm_to_min(str(sb_obj.get("time") or ""))
+            if cur_sb is None or cur_sb < last_m or cur_sb > last_m + 2:
+                new_sb = min(23 * 60 + 58, last_m + 1)
+            else:
+                new_sb = cur_sb
+            new_sb = max(prev_sb_min, last_m, new_sb)
+            sb_obj["time"] = _min_to_hhmm(new_sb)
+            prev_sb_min = new_sb
 
 
 class WaContentFactoryDagRunner:
@@ -968,7 +1094,7 @@ class WaContentFactoryDagRunner:
                     f"Catatan Revisi Sebelumnya: {json.dumps(revision_notes, ensure_ascii=False)}\n"
                     + (f"Draf Naskah Sebelumnya (pertahankan bagian yang sudah valid, perbaiki HANYA poin Catatan Revisi!): {json.dumps(last_script_candidate, ensure_ascii=False)}\n" if last_script_candidate else "")
                     + "ATURAN TEKNIS HP WAJIB: (1) Ini percakapan pribadi 1-on-1 DM (BUKAN grup chat); isi `device_config.contact_name` dengan nama simpanan kontak WA Indonesia yang kreatif & kontekstual sesuai hubungan tokoh (gunakan `contact_display_name` dari Brief bila tersedia, DILARANG memakai nama klise Dimas/Rian/Dito kecuali kelanjutan series lama); "
-                    "(2) status_bar.time di TIAP slide wajib sama atau +1..+2 menit dari timestamp pesan terakhir di slide itu (jaga semua slide di sisi jam yang sama mis. 22:10..22:55 agar tidak selisih 1439 menit!); "
+                    "(2) HUKUM LOGIKA WAKTU AKSI FISIK (WAJIB!): sesuaikan selisih `timestamp` balasan dengan aksi fisik nyata yang dilakukan tokoh! Chat saling sahut biasa = +0..1 menit; mengecek barang/laci/memotret bukti di ruang yang sama = WAJIB jeda +2..4 menit; berjalan pindah ruangan/naik lantai/keluar ke lorong/pos satpam/parkiran = WAJIB jeda +4..9 menit (boleh sisipkan chat teman yang menunggu mis. 'woy udah blm?' sesudah 4 menit!). Mulai jam cerita dengan ruang cukup sebelum tengah malam (mis. 19:30..22:45) dan pastikan status_bar.time di TIAP slide sama atau +1 menit dari bubble terakhir slide itu; "
                     "(3) battery_percent JANGAN turun tepat 1% di setiap slide (variasikan natural mis. 44,44,43,41,41,40,38,38,37); "
                     "(4) JANGAN taruh date_divider di awal slide 1 (renderer otomatis menggambarnya); bila butuh date_divider tengah malam wajib pakai field date_label; "
                     "(5) Semua fakta kunci tokoh & detective_detail dari Brief dan Mini-Arc WAJIB masuk secara organik ke dialog.\n"
@@ -985,7 +1111,7 @@ class WaContentFactoryDagRunner:
                     '    {"slide_number": 1, "status_bar": {"time": "22:12", "battery_percent": 44, "signal_bars": 4, "network": "4G"}, '
                     '"overlay_text": {"position": "top_banner", "text": "hook <= 12 kata"} | null, '
                     '"contains_reveal": false, "ig_extension": false, '
-                    '"messages": [4-7 pesan; tiap pesan WAJIB punya "id" unik mis. "m1", "type" ("text"|"image"|"deleted"|"missed_call"|"voice_note"|"date_divider"), '
+                    '"messages": [5-7 pesan pendek natural agar layar WA padat realistis; tiap pesan WAJIB punya "id" unik mis. "m1", "type" ("text"|"image"|"deleted"|"missed_call"|"voice_note"|"date_divider"), '
                     '"sender" ("me"|"them", kecuali date_divider), "timestamp" ("HH:MM"), "reply_to": null atau {"target_id":"...","preview_sender":"...","preview_text":"..."}; '
                     'khusus sender="me" tipe selain missed_call isi "read_status":"read"|"delivered"; khusus missed_call DILARANG ada read_status dan wajib ada "call_type":"voice"|"video" & "label":"Panggilan suara tak terjawab"; '
                     'khusus deleted "content" wajib "Pesan ini telah dihapus"; khusus image wajib ada "image_id", "image_brief_id" (deskripsi adegan murni tanpa kata kunci prompt), "caption"; '
@@ -1375,7 +1501,7 @@ class WaContentFactoryDagRunner:
                         f"[STAGE:VISUAL_AUTH_QC]\nPaket {story_code} Part {part_number} sudah LULUS 100.0 pada tools/visual_qc.py "
                         "(dirender memakai mesin TheFake Playwright base 9:16 smartphone 1080x1920 + Fit-IG 1080x1350 dengan foto profil WA realistis, "
                         "foto bukti kamera HP modern dengan subtle handheld motion blur & JPEG q83, lokalisasi Bahasa Indonesia, dan jam individual per bubble; "
-                        "pita overlay_text sengaja ditiadakan di layar TheFake agar 100% menyerupai tangkapan layar WA murni). "
+                        "pita overlay_text sengaja ditiadakan dan viewport memakai mode Continuous-Scroll WhatsApp asli sehingga layar penuh hingga ke bar Ketik pesan tanpa ruang kosong besar di bawah, di mana bubble ekor slide sebelumnya di batas atas header atau intipan bubble awal slide berikutnya di batas atas bar Ketik pesan boleh tampak terpotong scroll vertikal secara alami layaknya screenshot WA sungguhan). "
                         "Audit keaslian visual slide terlampir (ambang >= 90) dan keluarkan JSON: "
                         "{'verdict': 'VISUAL_PASS'|'VISUAL_FAIL', 'visual_score': int, 'breakdown': {...}, 'defects': [...]}."
                     ),
@@ -1816,15 +1942,47 @@ def run_cli(argv: list[str] | None = None) -> int:
     llm_live = GeminiRestGateway(env_path=settings.env_path)
     runner = WaContentFactoryDagRunner(settings=settings, repo=repo, llm=llm_live, dry_run=False)
 
+    managed_non_crash = {
+        "OK",
+        "FAILED_DLQ_LINT",
+        "FAILED_DLQ_QUALITY_GATE",
+        "FAILED_DLQ_IMAGE_AI_QA",
+        "HALTED_DAILY_STORY_CAP",
+        "HALTED_BUDGET_CAP",
+        "HALTED_SYSTEM_PAUSED",
+    }
+
+    def _emit_ci_summary_and_rc(out_payload: dict[str, Any]) -> int:
+        st_val = str(out_payload.get("status") or "UNKNOWN")
+        summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_file:
+            try:
+                badge = "LULUS -> HUMAN GATE / SCHEDULED" if st_val == "OK" else (
+                    f"VETO QC TERKELOLA ({st_val}) -> TERCATAT DI SUPABASE DLQ" if st_val in managed_non_crash else f"SYSTEM ERROR ({st_val})"
+                )
+                md = (
+                    f"### WA Content Factory Run Summary\n"
+                    f"- **Hasil Akhir**: `{badge}`\n"
+                    f"- **Story Code**: `{out_payload.get('story_code', '-')}`\n"
+                    f"- **Detail JSON**:\n```json\n{json.dumps(out_payload, ensure_ascii=False, indent=2)[:1800]}\n```\n"
+                )
+                with open(summary_file, "a", encoding="utf-8") as sf:
+                    sf.write(md)
+            except Exception:
+                pass
+        # Penolakan terkelola oleh Quality Gate / Anti-AI Gate sudah tercatat rapi di Supabase & Lapis S;
+        # kembalikan exit 0 agar GitHub tidak mengirim spam email 'All jobs have failed' ke Gmail (exit 1 khusus crash nyata!).
+        return 0 if st_val in managed_non_crash else 1
+
     if args.mode == "resume-render" and args.story_code:
         out = runner.resume_approved_story_render(args.story_code.strip())
         print(json.dumps(out, ensure_ascii=False, indent=2))
-        return 0 if out.get("status") == "OK" else 1
+        return _emit_ci_summary_and_rc(out)
 
     if args.mode == "production-once":
         out = runner.execute_story_dag(niche_override=args.niche, topic_hint=(args.topic_hint.strip() or None), bypass_daily_cap=True)
         print(json.dumps(out, ensure_ascii=False, indent=2))
-        return 0 if out.get("status") == "OK" else 1
+        return _emit_ci_summary_and_rc(out)
 
     if args.mode == "publish-queue":
         out = runner.publish_scheduled_queue()

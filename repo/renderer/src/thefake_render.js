@@ -277,31 +277,70 @@ async function prepareEvidenceDataUris(script, images, allowPlaceholders) {
   return dataUris;
 }
 
-function buildTheFakeSlideState(script, slide, evidenceUris, avatars) {
+function buildTheFakeSlideState(script, slide, evidenceUris, avatars, slideIdx, allSlidesArg) {
   const meta = (script && script.story_meta) || {};
   const dev = (script && script.device_config) || {};
   const sb = (slide && slide.status_bar) || {};
   const convType = meta.conversation_type || 'established';
   const history = script && script.conversation_history;
   const contactName = String(dev.contact_name || 'Kontak');
+  const allSlides = Array.isArray(allSlidesArg) && allSlidesArg.length > 0
+    ? allSlidesArg
+    : ((script && script.slides) || [slide]);
+  const curIdx = Number.isInteger(slideIdx)
+    ? slideIdx
+    : Math.max(0, allSlides.findIndex((s) => s === slide || Number(s.slide_number) === Number(slide.slide_number)));
+  const isFinalSlide = curIdx >= allSlides.length - 1;
 
   const byId = new Map();
   if (history && Array.isArray(history.messages)) {
     for (const hm of history.messages) if (hm && hm.id) byId.set(hm.id, hm);
   }
-  for (const s of (script && script.slides) || []) {
+  for (const s of allSlides) {
     for (const m of s.messages || []) if (m && m.id) byId.set(m.id, m);
   }
 
-  const rawSeq = [];
-  if (Number(slide.slide_number) === 1 && convType !== 'first_contact' && history && Array.isArray(history.messages) && history.messages.length > 0) {
-    rawSeq.push({ type: 'date_divider', date_label: history.date_label || 'Kemarin' });
-    // Karena semua slide kini memakai base 9:16 (tinggi 1920px penuh), 3 bubble ekor riwayat selalu muat utuh!
-    const tailHist = history.messages.slice(-3);
-    for (const hm of tailHist) rawSeq.push(hm);
-    rawSeq.push({ type: 'date_divider', date_label: 'Hari ini' });
+  // Bangun utas percakapan kronologis penuh seperti WhatsApp nyata (bukan halaman kosong per slide!)
+  const fullStream = [];
+  if (convType !== 'first_contact' && history && Array.isArray(history.messages) && history.messages.length > 0) {
+    fullStream.push({ item: { type: 'date_divider', date_label: history.date_label || 'Kemarin' }, sIdx: 0 });
+    for (const hm of history.messages.slice(-4)) {
+      fullStream.push({ item: hm, sIdx: 0 });
+    }
+    fullStream.push({ item: { type: 'date_divider', date_label: 'Hari ini' }, sIdx: 0 });
   }
-  for (const m of slide.messages || []) rawSeq.push(m);
+  for (let si = 0; si < allSlides.length; si++) {
+    const slMsgs = (allSlides[si] && allSlides[si].messages) || [];
+    for (const m of slMsgs) {
+      if (si === 0 && m && m.type === 'date_divider' && fullStream.length > 0) continue;
+      fullStream.push({ item: m, sIdx: si });
+    }
+  }
+
+  let ownFirst = -1;
+  let ownLast = -1;
+  for (let p = 0; p < fullStream.length; p++) {
+    if (fullStream[p].sIdx === curIdx) {
+      if (ownFirst === -1) ownFirst = p;
+      ownLast = p;
+    }
+  }
+  if (ownFirst === -1) {
+    ownFirst = 0;
+    ownLast = Math.max(0, fullStream.length - 1);
+  }
+
+  // Ambil konteks pesan sebelumnya (hingga 7 bubble di atas agar layar terisi penuh tanpa ruang kosong bawah!)
+  // serta intipan 3 bubble slide berikutnya di bawah untuk efek terpotong scroll alami antar-slide.
+  const beforeCount = curIdx === 0 ? 0 : 7;
+  const afterCount = isFinalSlide ? 0 : 3;
+  const winStart = Math.max(0, ownFirst - beforeCount);
+  const winEnd = Math.min(fullStream.length, ownLast + 1 + afterCount);
+  const windowEntries = fullStream.slice(winStart, winEnd);
+
+  const rawSeq = windowEntries.map((e) => e.item);
+  const focusStartIdx = ownFirst - winStart;
+  const focusEndIdx = ownLast - winStart;
 
   let nextId = 1;
   const tfMessages = [];
@@ -406,6 +445,10 @@ function buildTheFakeSlideState(script, slide, evidenceUris, avatars) {
     statusBarClock,
     expectedBubbleTimes,
     deletedSenders,
+    slideIdx: curIdx,
+    isFinalSlide,
+    focusStartIdx,
+    focusEndIdx,
     contactAvatar: avatars.contactAvatar,
     myAvatar: avatars.myAvatar,
     header: {
@@ -439,6 +482,17 @@ function buildTheFakeSlideState(script, slide, evidenceUris, avatars) {
 }
 
 async function injectSlideIntoTheFakePage(page, slidePayload) {
+  await page.evaluate(() => {
+    for (const el of Array.from(document.querySelectorAll('[data-wacf-styled]'))) {
+      el.style.transform = '';
+      el.style.height = '';
+      el.style.maxHeight = '';
+      el.style.minHeight = '';
+      el.style.overflow = '';
+      el.style.position = '';
+      el.removeAttribute('data-wacf-styled');
+    }
+  });
   const res = await page.evaluate((payload) => {
     const stores = Array.isArray(window.__WACF_ZUSTAND_STORES__) ? window.__WACF_ZUSTAND_STORES__ : [];
     let chatApi = null;
@@ -594,7 +648,8 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
       if (cn.top < 46 && !statusClockPatched) {
         cn.tn.nodeValue = payload.statusBarClock;
         statusClockPatched = true;
-      } else if (cn.top >= 88 && cn.top <= sRect.height - 46) {
+      } else if (cn.top >= 72) {
+        // Ambil seluruh jam bubble (termasuk bubble yang memanjang ke bawah sebelum scroll-clip diterapkan!)
         bubbleClockNodes.push(cn);
       }
     }
@@ -614,7 +669,7 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
       const txt = (el.textContent || '').trim();
       if (!/^[A-Z]{1,2}$/.test(txt)) continue;
       const r = el.getBoundingClientRect();
-      if (r.width < 22 || r.width > 64 || Math.abs(r.width - r.height) > 5) continue;
+      if (r.width < 20 || r.width > 70 || Math.abs(r.width - r.height) > 6) continue;
       const cs = window.getComputedStyle(el);
       const br = parseFloat(cs.borderRadius || '0');
       if (br < r.width * 0.35 && cs.borderRadius !== '9999px' && cs.borderRadius !== '50%') continue;
@@ -634,6 +689,106 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
       avatarCirclesPatched += 1;
     }
 
+    // 5) CONTINUOUS-SCROLL WHATSAPP VIEWPORT (0% empty bottom space + realistic edge crop continuation!)
+    let scrollApplied = { active: false, shiftCssY: 0, viewportCssH: 0, rowsFound: 0 };
+    try {
+      // Temukan elemen layar ponsel utama (lebar CSS ~360..450px yang memuat header & input bar Ketik pesan)
+      const allDivs = Array.from(scope.querySelectorAll('div'));
+      const phoneCandidates = allDivs.filter((d) => {
+        const ow = d.offsetWidth;
+        const txt = d.textContent || '';
+        return ow >= 340 && ow <= 460 && txt.includes('Ketik pesan') && txt.includes(payload.header.name);
+      });
+      // Pilih kontainer ponsel terdalam yang masih memuat header + Ketik pesan
+      const phoneEl = phoneCandidates.length > 0 ? phoneCandidates[phoneCandidates.length - 1] : scope;
+      const pRect = phoneEl.getBoundingClientRect();
+      const cssW = phoneEl.offsetWidth || Math.round(pRect.width) || 405;
+      const scale = cssW > 0 ? (pRect.width / cssW) : 1;
+      const targetCssH = Math.round(cssW * (16 / 9));
+
+      phoneEl.setAttribute('data-wacf-styled', '1');
+      phoneEl.style.height = targetCssH + 'px';
+      phoneEl.style.maxHeight = targetCssH + 'px';
+      phoneEl.style.overflow = 'hidden';
+
+      if (bubbleClockNodes.length >= 2) {
+        const firstClockEl = bubbleClockNodes[0].tn.parentElement;
+        const lastClockEl = bubbleClockNodes[bubbleClockNodes.length - 1].tn.parentElement;
+        let track = firstClockEl;
+        while (track && track !== phoneEl && !track.contains(lastClockEl)) {
+          track = track.parentElement;
+        }
+        if (track && track !== phoneEl) {
+          // Cari chatViewport: leluhur tertinggi di bawah phoneEl yang TIDAK memuat header nama kontak & TIDAK memuat Ketik pesan
+          let viewport = track;
+          let probe = track.parentElement;
+          while (probe && probe !== phoneEl) {
+            const ptxt = probe.textContent || '';
+            const hasInput = Array.from(probe.querySelectorAll('div, span, input, textarea')).some((n) => {
+              const t = (n.textContent || n.getAttribute('placeholder') || '').trim();
+              return t === 'Ketik pesan';
+            });
+            const hasHeader = ptxt.includes(payload.header.name) && (probe.getBoundingClientRect().top - pRect.top) / scale < 55;
+            if (hasInput || hasHeader) break;
+            viewport = probe;
+            probe = probe.parentElement;
+          }
+
+          viewport.setAttribute('data-wacf-styled', '1');
+          viewport.style.overflow = 'hidden';
+          viewport.style.minHeight = '0px';
+          viewport.style.position = 'relative';
+
+          track.setAttribute('data-wacf-styled', '1');
+          const vpRect = viewport.getBoundingClientRect();
+          const viewportCssH = viewport.clientHeight || Math.round(vpRect.height / scale);
+          const trackRect = track.getBoundingClientRect();
+          const rowEls = Array.from(track.children).filter((c) => c.getBoundingClientRect().height > 2);
+
+          const rowTopCss = (idx) => {
+            const el = rowEls[Math.max(0, Math.min(rowEls.length - 1, idx))];
+            return (el.getBoundingClientRect().top - trackRect.top) / scale;
+          };
+          const rowBottomCss = (idx) => {
+            const el = rowEls[Math.max(0, Math.min(rowEls.length - 1, idx))];
+            return (el.getBoundingClientRect().bottom - trackRect.top) / scale;
+          };
+          const rowHeightCss = (idx) => {
+            const el = rowEls[Math.max(0, Math.min(rowEls.length - 1, idx))];
+            return el.getBoundingClientRect().height / scale;
+          };
+
+          if (rowEls.length > 0 && viewportCssH > 200) {
+            const fEnd = Math.min(rowEls.length - 1, Math.max(0, Number(payload.focusEndIdx || 0)));
+            let shiftCssY = 0;
+            if (payload.isFinalSlide || fEnd >= rowEls.length - 1) {
+              // Slide terakhir: jangkar bubble cliffhanger tepat 12px di atas bar Ketik pesan (0 ruang kosong bawah!)
+              shiftCssY = Math.max(0, rowBottomCss(fEnd) - (viewportCssH - 12));
+            } else {
+              // Slide 1..N-1: tampilkan ~45% bagian atas bubble pertama slide berikutnya terpotong natural di batas bar Ketik pesan!
+              const peekIdx = Math.min(rowEls.length - 1, fEnd + 1);
+              const pH = rowHeightCss(peekIdx);
+              const peekVis = Math.min(44, Math.max(24, Math.round(pH * 0.46)));
+              shiftCssY = Math.max(0, (rowTopCss(peekIdx) + peekVis) - viewportCssH);
+            }
+            if (shiftCssY > 1) {
+              track.style.transform = `translateY(-${Math.round(shiftCssY)}px)`;
+            }
+            scrollApplied = {
+              active: true,
+              shiftCssY: Math.round(shiftCssY),
+              viewportCssH: Math.round(viewportCssH),
+              rowsFound: rowEls.length,
+              focusEndIdx: fEnd,
+              isFinalSlide: Boolean(payload.isFinalSlide),
+            };
+          }
+        }
+      }
+    } catch (scrollErr) {
+      scrollApplied = { active: false, error: String(scrollErr) };
+    }
+
     return {
       patched: true,
       translatedCount,
@@ -642,6 +797,7 @@ async function injectSlideIntoTheFakePage(page, slidePayload) {
       expectedTimes: expected.length,
       bubbleTimesPatched,
       avatarCirclesPatched,
+      scrollApplied,
     };
   }, slidePayload);
 
@@ -684,7 +840,13 @@ async function captureTheFakePngBuffer(page, tempDir, tag, wantedRatio, stateLat
         const buf = await fsp.readFile(dlPath);
         await fsp.unlink(dlPath).catch(() => {});
         if (buf && buf.length > 15000) {
-          return { buffer: buf, captureMethod: triggered };
+          const dlMeta = await sharp(buf).metadata();
+          const dlRatio = (dlMeta.height || 1920) / Math.max(1, dlMeta.width || 1080);
+          if (dlRatio >= 1.70 && dlRatio <= 1.84) {
+            return { buffer: buf, captureMethod: triggered };
+          }
+          // Bila html-to-image mengabaikan max-height/overflow:hidden pada daftar pesan panjang, gunakan tangkapan GPU Chromium 3x!
+          stateLatch.tryNativeExport = false;
         }
       }
       stateLatch.tryNativeExport = false;
@@ -833,7 +995,7 @@ async function renderCarouselViaTheFake(script, images, options) {
     const context = await browser.newContext({
       userAgent: USER_AGENT,
       viewport: { width: 1600, height: 1200 },
-      deviceScaleFactor: 2,
+      deviceScaleFactor: 3,
       acceptDownloads: true,
     });
 
@@ -874,7 +1036,7 @@ async function renderCarouselViaTheFake(script, images, options) {
 
       const isIgExt = slide.ig_extension === true;
       const t0 = Date.now();
-      const tfState = buildTheFakeSlideState(script, slide, evidenceUris, avatars);
+      const tfState = buildTheFakeSlideState(script, slide, evidenceUris, avatars, i, allSlides);
       const inj = await injectSlideIntoTheFakePage(page, tfState);
       const cap = await captureTheFakePngBuffer(page, tempDir, `base916_s${slideNum}`, 1920 / 1080, stateLatch);
       const dual = await buildDualSlidesFromBase916(cap.buffer, format, mode45);

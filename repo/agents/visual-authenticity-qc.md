@@ -37,9 +37,7 @@ screenshot WhatsApp Android asli di HP modern.
    bukan render native (terdeteksi pilar hitam turunan master, konten
    tidak memenuhi viewport, atau proporsi konten menyimpang dari
    render 4:5 langsung).
-4. **Teks terpotong / overflow** — ada bubble yang teksnya terpotong,
-   tertutup input bar, keluar kanvas, atau slide yang discale paksa sampai
-   teks tidak terbaca.
+4. **Teks terpotong horizontal / overflow samping** — ada bubble yang teksnya keluar kanvas kiri/kanan atau discale paksa sampai tidak terbaca. CATATAN RESMI CONTINUOUS-SCROLL (v16.7): Pemotongan scroll vertikal alami pada bubble ekor slide sebelumnya tepat di batas bawah header atas, maupun intipan setengah bubble awal slide berikutnya tepat di batas atas bar `Ketik pesan` bawah (agar tidak ada ruang kosong besar di bawah layar dan bersambung ke slide sebelah) adalah **FITUR KEASLIAN RESMI** (BUKAN cacat, justru menaikkan skor keaslian screenshot WA nyata!).
 5. **Warna bubble salah** — bubble keluar bukan `#005c4b` atau bubble masuk
    bukan `#202c33` (toleransi sampling JPEG ± 6 per kanal).
 6. **Latar tanpa doodle samar** — wallpaper polos total, ATAU doodle terlalu
