@@ -973,7 +973,7 @@ async function injectWindowAndAdvanceCursor(page, windowPayload) {
     // Tentukan baris r yang memotong tepi bawah winBot untuk kursor slide berikutnya (0 pengulangan chat atas!)
     let cutRow = R - 1;
     for (let r = Math.max(0, cursorRow); r < R; r++) {
-      if (bots[r] > winBot - 3) {
+      if (bots[r] > winBot - 1) {
         cutRow = r;
         break;
       }
@@ -987,18 +987,18 @@ async function injectWindowAndAdvanceCursor(page, windowPayload) {
     let nextPhotoSkipPx = 0;
 
     if (heights[cutRow] > 135) {
-      if (shownPx <= 56) {
+      if (shownPx <= 64) {
         nextLocalCursor = cutMetaLocal;
         nextCutMode = 'resume_cut_bubble';
-      } else if (hiddenPx >= 18) {
+      } else if (hiddenPx >= 12) {
         nextLocalCursor = cutMetaLocal;
         nextCutMode = 'continue_mid_photo';
-        nextPhotoSkipPx = Math.max(0, Math.round(shownPx - 20));
+        nextPhotoSkipPx = Math.max(0, Math.round(shownPx - 24));
       } else {
         nextLocalCursor = cutMetaLocal + 1;
         nextCutMode = 'clip_prev_tail';
       }
-    } else if (hiddenPx >= 14) {
+    } else if (hiddenPx >= 4) {
       nextLocalCursor = cutMetaLocal;
       nextCutMode = 'resume_cut_bubble';
     } else {
@@ -1436,7 +1436,7 @@ async function renderCarouselViaTheFake(script, images, options) {
 
   return {
     engine: 'thefake-playwright-web',
-    pager_version: 'v16.8.4-sliding-18msg-zero-repetition',
+    pager_version: 'v16.8.5-sliding-18msg-zero-repetition',
     mode_4_5: mode45,
     avatar_mode: avatars.mode,
     story_code: storyCode,
