@@ -330,7 +330,85 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
     # Manusia tidak bisa pamit mengecek ruangan/lantai lain atau memotret bukti lalu membalas dalam 0-1 menit!
     if story_code != "KAS-001" and not bool((out.get("story_meta") or {}).get("legacy_fixture")):
         _enforce_realistic_action_timestamps(out)
+        _enforce_clock_and_battery_invariants(out)
     return out
+
+
+def _enforce_clock_and_battery_invariants(script_obj: dict[str, Any]) -> None:
+    """Pastikan 100% timestamp monoton (termasuk sisip date_divider otomatis bila lewat 00:00), status_bar.time +0..1m, dan baterai non-mekanis."""
+    slides = script_obj.get("slides") or []
+    if not slides:
+        return
+
+    day_off = 0
+    prev_abs: int | None = None
+    prev_sb_abs: int | None = None
+    prev_batt: int | None = None
+    batt_list: list[int] = []
+
+    for s_i, sl in enumerate(slides):
+        raw_ms = list(sl.get("messages") or [])
+        fixed_ms: list[dict[str, Any]] = []
+        has_div = any(isinstance(x, dict) and x.get("type") == "date_divider" for x in raw_ms)
+        last_slide_abs: int | None = None
+
+        for m in raw_ms:
+            if not isinstance(m, dict):
+                continue
+            if m.get("type") == "date_divider":
+                fixed_ms.append(m)
+                has_div = True
+                continue
+            tm = _hhmm_to_min(str(m.get("timestamp") or ""))
+            if tm is None:
+                tm = (prev_abs % 1440) if prev_abs is not None else (21 * 60 + 15)
+            cand_abs = tm + day_off
+            if prev_abs is not None and cand_abs < prev_abs:
+                # Lewat tengah malam (mis. 23:55 -> 00:02) vs selisih mundur kecil tidak sengaja
+                if (prev_abs % 1440) >= 22 * 60 and tm < 4 * 60:
+                    if not has_div:
+                        fixed_ms.append({"id": f"div_auto_{s_i + 1}", "type": "date_divider", "date_label": "Hari ini"})
+                        has_div = True
+                    day_off += 1440
+                    cand_abs = tm + day_off
+                else:
+                    cand_abs = prev_abs
+                    m["timestamp"] = _min_to_hhmm(cand_abs % 1440)
+            else:
+                m["timestamp"] = _min_to_hhmm(cand_abs % 1440)
+            prev_abs = cand_abs
+            last_slide_abs = cand_abs
+            fixed_ms.append(m)
+
+        sl["messages"] = fixed_ms
+        sb = sl.setdefault("status_bar", {})
+        if last_slide_abs is not None:
+            sb_raw = _hhmm_to_min(str(sb.get("time") or ""))
+            sb_abs = (sb_raw + day_off) if sb_raw is not None else (last_slide_abs + 1)
+            if sb_raw is not None and sb_abs < last_slide_abs and (last_slide_abs % 1440) >= 23 * 60 + 58 and sb_raw < 10:
+                sb_abs += 1440
+            if sb_abs < last_slide_abs or sb_abs > last_slide_abs + 2:
+                sb_abs = last_slide_abs + (0 if s_i % 3 == 1 else 1)
+            if prev_sb_abs is not None and sb_abs < prev_sb_abs:
+                sb_abs = max(last_slide_abs, prev_sb_abs)
+                if sb_abs > last_slide_abs + 2:
+                    sb_abs = last_slide_abs + 1
+            sb["time"] = _min_to_hhmm(sb_abs % 1440)
+            prev_sb_abs = sb_abs
+
+        b_val = int(sb.get("battery_percent") if sb.get("battery_percent") is not None else 44)
+        if prev_batt is not None and b_val > prev_batt:
+            b_val = prev_batt
+        b_val = max(5, min(100, b_val))
+        sb["battery_percent"] = b_val
+        batt_list.append(b_val)
+        prev_batt = b_val
+
+    # Cegah peringatan baterai turun mekanis tepat 1% di semua transisi
+    if len(batt_list) >= 5:
+        drops = [batt_list[i - 1] - batt_list[i] for i in range(1, len(batt_list))]
+        if len(set(drops)) == 1 and drops[0] > 0:
+            slides[2]["status_bar"]["battery_percent"] = slides[1]["status_bar"]["battery_percent"]
 
 
 _HEAVY_MOVE_PAT = re.compile(
@@ -1105,8 +1183,8 @@ class WaContentFactoryDagRunner:
 
         photo_instruction = (
             "Sertakan tepat 1 pesan `type: \"image\"` organik di pertengahan cerita (antara slide 3 sampai slide 6) "
-            "sebagai foto bukti kunci yang dikirim salah satu tokoh (`image_id`: \"IMG_BUKTI_01\", `image_brief_id`: "
-            "1 kalimat deskripsi visual ruangan/objek/lokasi nyata dalam bahasa Inggris/Indonesia TANPA istilah teknis kamera, "
+            "sebagai foto bukti fisik benda/ruangan jarak menengah 1 meter (`image_id`: \"IMG_BUKTI_01\", `image_brief_id`: "
+            "1 kalimat deskripsi visual posisi benda fisik nyata seperti tas/koper/sepatu/jaket/helm/cangkir/laci/pintu bercelah di ruangan Indonesia biasa di bawah lampu plafon normal TANPA meminta tulisan/angka struk/teks layar terbaca dan TANPA istilah teknis kamera, "
             "dan `caption` singkat natural). "
             if max_images >= 1
             else ""
