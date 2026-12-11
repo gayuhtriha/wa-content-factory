@@ -276,6 +276,32 @@ def _normalize_writer_script_candidate(raw: dict[str, Any], story_code: str, par
                     "network": str(sb.get("network") or "4G"),
                 }
             clean_slides.append(csl)
+        # Penjaga kuota typo organik (1-2 koreksi '*' per episode): pada naskah padat 75-88 bubble,
+        # bila penulis telanjur membuat >=3 bubble '*koreksi', lebur kelebihan ke-3 dst. secara halus agar bebas gagal lint
+        typo_locs: list[tuple[int, int]] = []
+        for si_t, sl_t in enumerate(clean_slides):
+            ms_t = sl_t.get("messages") or []
+            for mi_t, m_t in enumerate(ms_t):
+                ct_t = str(m_t.get("content") or "").strip()
+                if m_t.get("type") == "text" and ct_t.startswith("*") and len(ct_t) > 1:
+                    typo_locs.append((si_t, mi_t))
+        if len(typo_locs) > 2:
+            for si_t, mi_t in reversed(typo_locs[2:]):
+                ms_t = clean_slides[si_t]["messages"]
+                corr_word = str(ms_t[mi_t].get("content") or "").strip().lstrip("*").strip()
+                if mi_t > 0 and ms_t[mi_t - 1].get("type") == "text" and corr_word and len(ms_t) > 4:
+                    prev_words = str(ms_t[mi_t - 1].get("content") or "").split()
+                    if prev_words and len(corr_word.split()) == 1:
+                        best_w_i = max(
+                            range(len(prev_words)),
+                            key=lambda wi: sum(a == b for a, b in zip(prev_words[wi].lower(), corr_word.lower())),
+                        )
+                        prev_words[best_w_i] = corr_word
+                        ms_t[mi_t - 1]["content"] = " ".join(prev_words)
+                    ms_t.pop(mi_t)
+                else:
+                    ms_t[mi_t]["content"] = corr_word or "iya"
+
         out["slides"] = clean_slides
 
     # Penegakan deterministik hukum centang monoton WA: semua pesan `me` sebelum balasan `them` terakhir wajib read_status="read"
