@@ -4,23 +4,18 @@
  * thefake_render.js — Penggerak Headless Playwright ke Editor Web TheFake
  * (https://www.thefake.design/app?platform=whatsapp&mode=chat&panel=editor)
  *
- * Arsitektur v16.8.0 (Zero-Repetition Continuous-Scroll Viewport Seam Pager + Native Roboto Skia 3x):
- *   1. Seluruh percakapan (conversation_history + seluruh bubble adegan utama) diinjeksi sebagai
- *      SATU utas kronologis utuh ke DOM TheFake pada proporsi smartphone 9:16 asli (`short_video`,
- *      405x720 CSS @ 3x DPR -> 1215x2160 -> 1080x1920).
- *   2. Pemotong Layar Berkelanjutan Bebas Pengulangan (Zero-Repetition Seam Slicer):
- *      - Mengukur koordinat piksel nyata setiap baris bubble setelah seluruh gambar & font `Roboto`
- *        selesai ter-decode penuh.
- *      - Slide 1 dimulai dari atas (`scrollTop = 0`, atau nudge mikro bila tepi bawah jatuh di celah kosong)
- *        dan terisi penuh hingga batas atas bar `Ketik pesan`, memotong bubble terbawah secara alami.
- *      - Slide s+1 dimulai LANGSUNG pada bubble yang terpotong di tepi bawah Slide s (hanya menyisakan
- *        ~4-14px pinggiran bawah bubble sebelumnya yang terpotong di bawah header atas — 0 bubble utuh
- *        dari slide sebelumnya yang diulang di setengah layar atas!).
- *      - Kalibrasi spasi mikro positif (`0..+7.2px` per baris) + distribusi seam merata menjamin
- *        Slide terakhir (Slide K) berakhir tepat ~10px di atas bar `Ketik pesan` (0% ruang kosong bawah
+ * Arsitektur v16.8.3 (Locked 9:16 Phone Viewport + Zero-Repetition Continuous-Scroll Seam Pager + Roboto Skia 3x):
+ *   1. Mengunci dimensi fisik bingkai ponsel 9:16 asli (`405x720 CSS` -> `1215x2160` @ 3x DPR)
+ *      dan tinggi jendela scroll aktif `scrollContainer` (`~570 CSS px`) SEBELUM menyuntikkan
+ *      utas panjang 70-90 bubble agar kartu preview TheFake tidak pernah melar vertikal menjadi 1 gambar panjang.
+ *   2. Menyuntikkan seluruh percakapan (`conversation_history` + seluruh bubble adegan utama) sebagai
+ *      SATU utas kronologis utuh, menunggu seluruh font `Roboto` & `<img>` selesai ter-decode,
+ *      lalu memotong layar per `~540 CSS px` percakapan baru:
+ *      - Slide 1 penuh dari atas hingga bar `Ketik pesan`, bubble terbawah terpotong alami.
+ *      - Slide s+1 dimulai LANGSUNG pada bubble yang terpotong di bawah Slide s (hanya ~4-14px
+ *        pinggiran bawah bubble sebelumnya tampak terpotong di bawah header — 0 bubble utuh diulang!).
+ *      - Slide terakhir (Slide K) berlabuh rapat ~10px di atas bar `Ketik pesan` (0% ruang kosong bawah
  *        DAN 0 pengulangan setengah layar atas!).
- *   3. Menulis kembali `storyDir/script.json` yang tersinkronisasi 1:1 dengan pembagian layar nyata `1..K`
- *      beserta jam `status_bar.time` yang mengikuti jam bubble terakhir yang tampak di masing-masing layar.
  */
 
 const fs = require('fs');
@@ -366,9 +361,6 @@ function convertMessageToTheFakeItem(m, id, byId, contactName, defaultTime, evid
   };
 }
 
-/**
- * Bangun utas percakapan tunggal utuh untuk mode Zero-Repetition Continuous-Scroll Viewport Seam Pager (v16.8.0).
- */
 function buildUnifiedConversationPayload(script, evidenceUris, avatars) {
   const meta = (script && script.story_meta) || {};
   const dev = (script && script.device_config) || {};
@@ -395,16 +387,16 @@ function buildUnifiedConversationPayload(script, evidenceUris, avatars) {
   if (convType !== 'first_contact' && history && Array.isArray(history.messages) && history.messages.length > 0) {
     const d1 = { type: 'date_divider', date_label: history.date_label || 'Kemarin' };
     tfMessages.push(convertMessageToTheFakeItem(d1, nextId++, byId, contactName, firstSb.time, evidenceUris, avatars, expectedBubbleTimes, deletedSenders));
-    streamMeta.push({ kind: 'history_divider', msg: d1, isScene: false, timestamp: null });
+    streamMeta.push({ kind: 'history_divider', msg: d1, isScene: false, timestamp: null, snippet: String(d1.date_label) });
 
     for (const hm of history.messages.slice(-5)) {
       tfMessages.push(convertMessageToTheFakeItem(hm, nextId++, byId, contactName, firstSb.time, evidenceUris, avatars, expectedBubbleTimes, deletedSenders));
-      streamMeta.push({ kind: 'history_msg', msg: hm, isScene: false, timestamp: hm.timestamp || null });
+      streamMeta.push({ kind: 'history_msg', msg: hm, isScene: false, timestamp: hm.timestamp || null, snippet: String(hm.content || '').slice(0, 18) });
     }
 
     const d2 = { type: 'date_divider', date_label: 'Hari ini' };
     tfMessages.push(convertMessageToTheFakeItem(d2, nextId++, byId, contactName, firstSb.time, evidenceUris, avatars, expectedBubbleTimes, deletedSenders));
-    streamMeta.push({ kind: 'today_divider', msg: d2, isScene: false, timestamp: null });
+    streamMeta.push({ kind: 'today_divider', msg: d2, isScene: false, timestamp: null, snippet: 'Hari ini' });
   }
 
   for (let si = 0; si < allSlides.length; si++) {
@@ -424,6 +416,7 @@ function buildUnifiedConversationPayload(script, evidenceUris, avatars) {
         isScene: true,
         isPhoto: m.type === 'image',
         timestamp: m.timestamp || null,
+        snippet: String(m.content || m.caption || m.date_label || '').slice(0, 18),
       });
     }
   }
@@ -475,13 +468,12 @@ function buildUnifiedConversationPayload(script, evidenceUris, avatars) {
 }
 
 /**
- * Injeksi seluruh utas percakapan ke DOM TheFake, tunggu font Roboto & gambar selesai decode,
- * ukur koordinat tiap baris bubble, lalu rancang viewport [scrollTop_0 .. scrollTop_{K-1}]
- * dengan 0% ruang kosong bawah DAN 0 pengulangan bubble yang sudah terbaca!
+ * Kunci dimensi fisik bingkai ponsel 9:16 (`~405x720 CSS`) & `scrollContainer` (`~570 CSS px`)
+ * saat daftar pesan masih pendek (2 bubble kalibrasi), sehingga saat 75-90 bubble disuntikkan,
+ * kartu ponsel TIDAK PERNAH melar menjadi 5.000px!
  */
-async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
-  await page.mouse.move(0, 0).catch(() => {});
-  await page.evaluate(() => {
+async function lockNative916PhoneFrame(page, unifiedPayload) {
+  await page.evaluate((payload) => {
     if (!document.getElementById('wacf-roboto-kerning-fix')) {
       const stEl = document.createElement('style');
       stEl.id = 'wacf-roboto-kerning-fix';
@@ -508,30 +500,7 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       `;
       document.head.appendChild(stEl);
     }
-    const scopeEl = document.querySelector('.preview-render-scope');
-    if (scopeEl) {
-      let anc = scopeEl;
-      while (anc && anc !== document.body) {
-        const cs = window.getComputedStyle(anc);
-        if (cs.transform && cs.transform !== 'none') {
-          anc.style.transform = 'none';
-        }
-        if (cs.overflow === 'hidden' && anc !== scopeEl && anc.clientHeight < 760) {
-          anc.style.overflow = 'visible';
-        }
-        anc = anc.parentElement;
-      }
-    }
-    for (const el of Array.from(document.querySelectorAll('[data-wacf-styled]'))) {
-      el.style.transform = '';
-      el.style.marginBottom = '';
-      el.style.paddingBottom = '';
-      el.style.overflow = '';
-      el.removeAttribute('data-wacf-styled');
-    }
-  });
 
-  const injectRes = await page.evaluate((payload) => {
     const stores = Array.isArray(window.__WACF_ZUSTAND_STORES__) ? window.__WACF_ZUSTAND_STORES__ : [];
     let chatApi = null;
     for (const api of stores) {
@@ -543,9 +512,7 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
         }
       } catch (_) {}
     }
-    if (!chatApi) {
-      return { method: 'no-zustand-api-captured', storesCaptured: stores.length };
-    }
+    if (!chatApi) return;
 
     const st = chatApi.getState();
     if (typeof st.setPlatformAndMode === 'function') st.setPlatformAndMode('whatsapp', 'chat');
@@ -556,10 +523,13 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
     if (typeof st.setIsGroupChat === 'function') st.setIsGroupChat(false, []);
     st.setHeader(payload.header);
     st.setSettings((prev) => ({ ...(prev || {}), ...payload.settingsPatch }));
-    st.setMessages(payload.messages);
-
+    // Suntik 2 pesan pendek dulu agar tinggi layar 9:16 terukur murni 1 layar smartphone (~405x720 CSS)!
+    st.setMessages([
+      { id: 1, type: 'text', text: 'halo', isSender: false, status: 'read', time: '20:00', timestamp: '20:00', customTime: '20:00', timeEdited: true },
+      { id: 2, type: 'text', text: 'iya', isSender: true, status: 'read', time: '20:01', timestamp: '20:01', customTime: '20:01', timeEdited: true },
+    ]);
     const st2 = chatApi.getState();
-    if (typeof st2.setVisibleCount === 'function') st2.setVisibleCount((st2.messages || []).length);
+    if (typeof st2.setVisibleCount === 'function') st2.setVisibleCount(2);
     if (typeof st2.setIsAnimating === 'function') st2.setIsAnimating(false);
     if (typeof st2.setIsTyping === 'function') st2.setIsTyping(false);
 
@@ -585,11 +555,139 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
         if (fib.sibling && !seen.has(fib.sibling)) queue.push(fib.sibling);
       }
     } catch (_) {}
+  }, unifiedPayload);
 
-    const finalSt = chatApi.getState();
+  await page.waitForTimeout(450);
+
+  const lockInfo = await page.evaluate(() => {
+    const scope = document.querySelector('.preview-render-scope');
+    if (!scope) throw new Error('preview-render-scope tidak ditemukan saat lock 9:16');
+
+    let anc = scope;
+    while (anc && anc !== document.body) {
+      const cs = window.getComputedStyle(anc);
+      if (cs.transform && cs.transform !== 'none') {
+        anc.style.transform = 'none';
+      }
+      if (cs.overflow === 'hidden' && anc !== scope && anc.clientHeight < 780) {
+        anc.style.overflow = 'visible';
+      }
+      anc = anc.parentElement;
+    }
+    void scope.offsetHeight;
+
+    const wantedRatio = 1920 / 1080;
+    const candidates = Array.from(scope.querySelectorAll('div')).filter((d) => {
+      const r = d.getBoundingClientRect();
+      return r.width >= 300 && r.width <= 540 && r.height >= 520 && r.height <= 960;
+    });
+    candidates.sort((a, b) => {
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      const da = Math.abs((ra.height / ra.width) - wantedRatio);
+      const db = Math.abs((rb.height / rb.width) - wantedRatio);
+      if (Math.abs(da - db) > 0.05) return da - db;
+      return (rb.width * rb.height) - (ra.width * ra.height);
+    });
+
+    const phoneFrame = candidates[0] || scope;
+    const pr = phoneFrame.getBoundingClientRect();
+    const pW = Math.round(pr.width) || 405;
+    const pH = Math.round(pr.height && pr.height <= 960 ? pr.height : Math.round(pW * wantedRatio));
+
+    phoneFrame.setAttribute('data-wacf-phone-frame', '1');
+    phoneFrame.style.setProperty('width', `${pW}px`, 'important');
+    phoneFrame.style.setProperty('min-width', `${pW}px`, 'important');
+    phoneFrame.style.setProperty('max-width', `${pW}px`, 'important');
+    phoneFrame.style.setProperty('height', `${pH}px`, 'important');
+    phoneFrame.style.setProperty('min-height', `${pH}px`, 'important');
+    phoneFrame.style.setProperty('max-height', `${pH}px`, 'important');
+    phoneFrame.style.setProperty('overflow', 'hidden', 'important');
+    phoneFrame.style.border = 'none';
+    phoneFrame.style.outline = 'none';
+    phoneFrame.style.boxShadow = 'none';
+    phoneFrame.style.borderRadius = '0px';
+
+    // Kunci juga semua wrapper perantara antara phoneFrame dan scrollContainer agar tidak melar melampaui pH!
+    let scrollContainer = null;
+    for (const d of Array.from(phoneFrame.querySelectorAll('div'))) {
+      const cs = window.getComputedStyle(d);
+      const dr = d.getBoundingClientRect();
+      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && dr.height >= 240 && dr.height <= pH - 80) {
+        scrollContainer = d;
+        break;
+      }
+    }
+    if (!scrollContainer) {
+      // Fallback: pilih elemen area tengah antara header atas & bar Ketik pesan bawah
+      const midDivs = Array.from(phoneFrame.querySelectorAll('div')).filter((d) => {
+        const dr = d.getBoundingClientRect();
+        const relTop = dr.top - pr.top;
+        return dr.width >= pW * 0.9 && relTop >= 55 && relTop <= 135 && dr.height >= pH * 0.58 && dr.height <= pH - 110;
+      });
+      midDivs.sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height);
+      scrollContainer = midDivs[0] || null;
+    }
+    if (!scrollContainer) {
+      throw new Error('Gagal mengunci scrollContainer pada bingkai 9:16 TheFake');
+    }
+
+    const scRect = scrollContainer.getBoundingClientRect();
+    const scH = Math.round(scRect.height);
+    scrollContainer.setAttribute('data-wacf-scroll-vp', '1');
+    scrollContainer.style.setProperty('height', `${scH}px`, 'important');
+    scrollContainer.style.setProperty('min-height', `${scH}px`, 'important');
+    scrollContainer.style.setProperty('max-height', `${scH}px`, 'important');
+    scrollContainer.style.setProperty('flex', 'none', 'important');
+    scrollContainer.style.setProperty('overflow-y', 'auto', 'important');
+    scrollContainer.style.setProperty('overflow-x', 'hidden', 'important');
+
+    let curAnc = scrollContainer.parentElement;
+    while (curAnc && curAnc !== phoneFrame) {
+      const ar = curAnc.getBoundingClientRect();
+      if (ar.height > 0 && ar.height <= pH + 4) {
+        const ah = Math.round(ar.height);
+        curAnc.style.setProperty('max-height', `${ah}px`, 'important');
+        curAnc.style.setProperty('overflow', 'hidden', 'important');
+      }
+      curAnc = curAnc.parentElement;
+    }
+
+    return { phoneW: pW, phoneH: pH, vpCssH: scH };
+  });
+
+  return lockInfo;
+}
+
+async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
+  await page.mouse.move(0, 0).catch(() => {});
+  const lockInfo = await lockNative916PhoneFrame(page, unifiedPayload);
+
+  // Sekarang suntikkan seluruh 75-90 pesan ke dalam bingkai 9:16 yang sudah terkunci rapat!
+  const injectRes = await page.evaluate((payload) => {
+    const stores = Array.isArray(window.__WACF_ZUSTAND_STORES__) ? window.__WACF_ZUSTAND_STORES__ : [];
+    let chatApi = null;
+    for (const api of stores) {
+      try {
+        const st = api && typeof api.getState === 'function' ? api.getState() : null;
+        if (st && typeof st.setMessages === 'function' && typeof st.setHeader === 'function') {
+          chatApi = api;
+          break;
+        }
+      } catch (_) {}
+    }
+    if (!chatApi) {
+      return { method: 'no-zustand-api-captured', storesCaptured: stores.length };
+    }
+    const st = chatApi.getState();
+    st.setMessages(payload.messages);
+    const st2 = chatApi.getState();
+    if (typeof st2.setVisibleCount === 'function') st2.setVisibleCount((st2.messages || []).length);
+    if (typeof st2.setIsAnimating === 'function') st2.setIsAnimating(false);
+    if (typeof st2.setIsTyping === 'function') st2.setIsTyping(false);
     return {
       method: 'zustand-direct-api',
-      msgCount: (finalSt.messages || []).length,
+      msgCount: (chatApi.getState().messages || []).length,
     };
   }, unifiedPayload);
 
@@ -597,7 +695,6 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
     throw new Error(`Zustand store API tidak tertangkap: ${JSON.stringify(injectRes)}`);
   }
 
-  // Tunggu React merender utas penuh + font Roboto & seluruh <img> (foto bukti + avatar) selesai ter-decode 100%
   await page.waitForTimeout(550);
   await page.evaluate(async () => {
     try {
@@ -624,19 +721,23 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
   });
   await page.waitForTimeout(160);
 
-  // Patch teks Bahasa Indonesia, avatar, jam per-baris bubble, dan hitung rencana pemotongan viewport bebas pengulangan
-  const plan = await page.evaluate((payload) => {
+  const plan = await page.evaluate((args) => {
+    const { payload, lockedVpH } = args;
     const scope = document.querySelector('.preview-render-scope');
     if (!scope) throw new Error('preview-render-scope tidak ditemukan');
+    const phoneFrame = scope.querySelector('[data-wacf-phone-frame="1"]') || scope;
+    const scrollContainer = scope.querySelector('[data-wacf-scroll-vp="1"]');
+    if (!scrollContainer) throw new Error('scrollContainer terkunci tidak ditemukan');
 
-    let anc = scope;
-    while (anc && anc !== document.body) {
-      const cs = window.getComputedStyle(anc);
-      if (cs.transform && cs.transform !== 'none') anc.style.transform = 'none';
-      anc = anc.parentElement;
-    }
+    // Pastikan kunci tinggi scrollContainer tetap tegak sesudah re-render React
+    scrollContainer.style.setProperty('height', `${lockedVpH}px`, 'important');
+    scrollContainer.style.setProperty('min-height', `${lockedVpH}px`, 'important');
+    scrollContainer.style.setProperty('max-height', `${lockedVpH}px`, 'important');
+    scrollContainer.style.setProperty('flex', 'none', 'important');
+    scrollContainer.style.setProperty('overflow-y', 'auto', 'important');
+    scrollContainer.scrollTop = 0;
 
-    const sRect = scope.getBoundingClientRect();
+    const pRect = phoneFrame.getBoundingClientRect();
     let deletedIdx = 0;
     const exactTranslations = new Map([
       ['Message', 'Ketik pesan'],
@@ -655,7 +756,7 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       ['Yesterday', 'Kemarin'],
     ]);
 
-    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null);
+    const walker = document.createTreeWalker(phoneFrame, NodeFilter.SHOW_TEXT, null);
     const textNodes = [];
     let cur;
     while ((cur = walker.nextNode())) textNodes.push(cur);
@@ -678,7 +779,7 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       }
     }
 
-    for (const inp of Array.from(scope.querySelectorAll('input[placeholder], textarea[placeholder]'))) {
+    for (const inp of Array.from(phoneFrame.querySelectorAll('input[placeholder], textarea[placeholder]'))) {
       const ph = (inp.getAttribute('placeholder') || '').trim();
       if (ph === 'Message' || ph.startsWith('Type a message')) {
         inp.setAttribute('placeholder', 'Ketik pesan');
@@ -686,27 +787,10 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       }
     }
 
-    for (const oldClock of Array.from(scope.querySelectorAll('[data-wacf-status-clock]'))) {
+    for (const oldClock of Array.from(phoneFrame.querySelectorAll('[data-wacf-status-clock]'))) {
       oldClock.removeAttribute('data-wacf-status-clock');
     }
 
-    let scrollContainer = scope.querySelector('[data-wacf-scroll-vp="1"]');
-    if (!scrollContainer) {
-      for (const d of Array.from(scope.querySelectorAll('div'))) {
-        const cs = window.getComputedStyle(d);
-        if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && d.clientHeight >= 240) {
-          scrollContainer = d;
-          break;
-        }
-      }
-    }
-    if (!scrollContainer) {
-      throw new Error('scrollContainer WhatsApp tidak ditemukan di TheFake');
-    }
-    scrollContainer.setAttribute('data-wacf-scroll-vp', '1');
-    scrollContainer.scrollTop = 0;
-
-    // Tandai node Jam Status Bar Atas (di LUAR scrollContainer)
     const bubbleClockNodes = [];
     for (const tn of textNodes) {
       const trimmed = (tn.nodeValue || '').trim();
@@ -716,7 +800,7 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       const inScroll = scrollContainer.contains(tn);
       if (!inScroll) {
         const r = parent.getBoundingClientRect();
-        if (r.width > 0 && (r.top - sRect.top) < 56 && !scope.querySelector('[data-wacf-status-clock="1"]')) {
+        if (r.width > 0 && (r.top - pRect.top) < 56 && !phoneFrame.querySelector('[data-wacf-status-clock="1"]')) {
           parent.setAttribute('data-wacf-status-clock', '1');
           tn.nodeValue = (tn.nodeValue || '').replace(/\d{1,2}:\d{2}/, payload.statusBarClock);
         }
@@ -725,9 +809,8 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       }
     }
 
-    // Ganti bulatan inisial huruf ('U', 'DD', dll.) dengan foto profil / siluet WA
     let avatarCirclesPatched = 0;
-    for (const el of Array.from(scope.querySelectorAll('div, span'))) {
+    for (const el of Array.from(phoneFrame.querySelectorAll('div, span'))) {
       if (el.children.length !== 0) continue;
       const txt = (el.textContent || '').trim();
       if (!/^[A-Z]{1,2}$/.test(txt)) continue;
@@ -738,10 +821,10 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       if (br < r.width * 0.35 && cs.borderRadius !== '9999px' && cs.borderRadius !== '50%') continue;
 
       const inScroll = scrollContainer.contains(el);
-      const relCenter = (r.left - sRect.left) + r.width / 2;
+      const relCenter = (r.left - pRect.left) + r.width / 2;
       const avatarUri = !inScroll
         ? payload.contactAvatar
-        : (relCenter > sRect.width * 0.58 ? payload.myAvatar : payload.contactAvatar);
+        : (relCenter > pRect.width * 0.58 ? payload.myAvatar : payload.contactAvatar);
       if (!avatarUri) continue;
 
       el.textContent = '';
@@ -752,29 +835,19 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       avatarCirclesPatched += 1;
     }
 
-    // Temukan rowContainer yang memuat daftar elemen baris pesan (tfMessages.map)
+    // Temukan track daftar pesan (LCA dari seluruh bubbleClockNodes di dalam scrollContainer)
     const targetRowCount = (payload.messages || []).length;
     let rowContainer = null;
-    let bestDiff = Infinity;
-    for (const cand of [scrollContainer, ...Array.from(scrollContainer.querySelectorAll('div'))]) {
-      const visChildren = Array.from(cand.children).filter((c) => c.getBoundingClientRect().height > 2);
-      if (visChildren.length >= Math.max(2, Math.floor(targetRowCount * 0.72))) {
-        const diff = Math.abs(visChildren.length - targetRowCount);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          rowContainer = cand;
-        }
-      }
-    }
-    if (!rowContainer && bubbleClockNodes.length >= 2) {
+    if (bubbleClockNodes.length >= 2) {
       let track = bubbleClockNodes[0].parent;
       const lastEl = bubbleClockNodes[bubbleClockNodes.length - 1].parent;
       while (track && track !== scrollContainer && !track.contains(lastEl)) {
         track = track.parentElement;
       }
       rowContainer = track || scrollContainer;
+    } else {
+      rowContainer = scrollContainer;
     }
-    rowContainer = rowContainer || scrollContainer;
     rowContainer.setAttribute('data-wacf-styled', '1');
     rowContainer.setAttribute('data-wacf-row-track', '1');
     rowContainer.style.paddingBottom = '32px';
@@ -782,33 +855,89 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
 
     scrollContainer.scrollTop = 0;
     const scRect = scrollContainer.getBoundingClientRect();
-    const vpCssH = scrollContainer.clientHeight || 570;
+    const vpCssH = scrollContainer.clientHeight || lockedVpH || 570;
     const scale = vpCssH > 0 ? (scRect.height / vpCssH) : 1;
 
-    const allVisRows = Array.from(rowContainer.children).filter((c) => c.getBoundingClientRect().height > 2);
-    const rowOffset = Math.max(0, allVisRows.length - targetRowCount);
-    const rowEls = allVisRows.slice(rowOffset);
+    // Ratakan 1 lapis bila TheFake membungkus beberapa bubble beruntun pengirim yang sama dalam 1 grup <div>
+    const topChildren = Array.from(rowContainer.children).filter((c) => c.getBoundingClientRect().height > 2);
+    let rowEls = [];
+    if (topChildren.length >= Math.floor(targetRowCount * 0.85)) {
+      const off = Math.max(0, topChildren.length - targetRowCount);
+      rowEls = topChildren.slice(off);
+    } else {
+      for (const grp of topChildren) {
+        const subs = Array.from(grp.children).filter((c) => {
+          const r = c.getBoundingClientRect();
+          return r.height >= 18 && r.width >= 36;
+        });
+        const isVerticalStack = subs.length >= 2 && subs[1].getBoundingClientRect().top >= subs[0].getBoundingClientRect().bottom - 4;
+        if (isVerticalStack) {
+          rowEls.push(...subs);
+        } else {
+          rowEls.push(grp);
+        }
+      }
+    }
+    if (rowEls.length === 0) {
+      rowEls = topChildren;
+    }
     const R = rowEls.length;
     if (R === 0) {
       throw new Error('Tidak ada baris bubble terdeteksi di dalam rowContainer');
     }
 
-    // Patch jam per-baris bubble langsung di dalam masing-masing rowEls[i] (bebas pergeseran indeks akibat call_event/divider!)
+    // Petakan setiap streamMeta[i] ke indeks baris rowEls[r] secara monoton maju menggunakan pencocokan teks/urutan
     const streamMeta = Array.isArray(payload.streamMeta) ? payload.streamMeta : [];
-    let bubbleTimesPatched = 0;
-    for (let i = 0; i < Math.min(R, streamMeta.length); i++) {
-      const wantedTs = streamMeta[i] && streamMeta[i].timestamp;
-      if (!wantedTs) continue;
-      const rw = document.createTreeWalker(rowEls[i], NodeFilter.SHOW_TEXT, null);
-      let lastClockNode = null;
-      let tNode;
-      while ((tNode = rw.nextNode())) {
-        if (/^\d{1,2}:\d{2}$/.test((tNode.nodeValue || '').trim())) {
-          lastClockNode = tNode;
+    const F = streamMeta.length;
+    const streamToRowIdx = new Array(F).fill(0);
+    if (R === F) {
+      for (let i = 0; i < F; i++) streamToRowIdx[i] = i;
+    } else {
+      let curR = 0;
+      for (let i = 0; i < F; i++) {
+        const snip = String((streamMeta[i] && streamMeta[i].snippet) || '').trim().toLowerCase();
+        let matched = -1;
+        if (snip.length >= 3) {
+          const searchCap = Math.min(R - 1, curR + 6);
+          for (let candR = curR; candR <= searchCap; candR++) {
+            const rTxt = String(rowEls[candR].textContent || '').toLowerCase();
+            if (rTxt.includes(snip)) {
+              matched = candR;
+              break;
+            }
+          }
+        }
+        if (matched !== -1) {
+          streamToRowIdx[i] = matched;
+          curR = matched;
+        } else {
+          const approx = Math.min(R - 1, Math.max(curR, Math.round((i * (R - 1)) / Math.max(1, F - 1))));
+          streamToRowIdx[i] = approx;
+          curR = approx;
         }
       }
-      if (lastClockNode) {
-        lastClockNode.nodeValue = (lastClockNode.nodeValue || '').replace(/\d{1,2}:\d{2}/, wantedTs);
+    }
+
+    // Patch jam masing-masing bubble sesuai streamToRowIdx
+    let bubbleTimesPatched = 0;
+    const patchedNodes = new Set();
+    for (let i = 0; i < F; i++) {
+      const wantedTs = streamMeta[i] && streamMeta[i].timestamp;
+      if (!wantedTs) continue;
+      const hostRow = rowEls[streamToRowIdx[i]];
+      if (!hostRow) continue;
+      const rw = document.createTreeWalker(hostRow, NodeFilter.SHOW_TEXT, null);
+      let chosen = null;
+      let tNode;
+      while ((tNode = rw.nextNode())) {
+        if (!patchedNodes.has(tNode) && /^\d{1,2}:\d{2}$/.test((tNode.nodeValue || '').trim())) {
+          chosen = tNode;
+          break;
+        }
+      }
+      if (chosen) {
+        chosen.nodeValue = (chosen.nodeValue || '').replace(/\d{1,2}:\d{2}/, wantedTs);
+        patchedNodes.add(chosen);
         bubbleTimesPatched += 1;
       }
     }
@@ -834,7 +963,6 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
     const bottomMarginTarget = 10;
     const naturalTotalH = m0.bots[R - 1] + bottomMarginTarget;
 
-    // Hitung jumlah layar non-pengulangan K & kalibrasi spasi mikro positif (0..+7.2px per baris, TIDAK PERNAH negatif)
     const minSeam = 10;
     const idealSeam = 26;
     const maxStep = Math.max(200, vpCssH - minSeam);
@@ -862,13 +990,6 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
     const { tops, bots, heights } = m0;
     const scrollTops = new Array(K).fill(0);
 
-    // Fungsi penentu titik sambung (seam) dari tepi bawah slide sebelumnya:
-    // - Bila bubble r terpotong di tengah (hiddenPx >= 14): slide berikutnya langsung mulai tepat di atas bubble r (top[r] - 10),
-    //   sehingga hanya ~4px pinggir bawah bubble r-1 tampak terpotong di bawah header & bubble r terbaca utuh tanpa mengulang chat atas!
-    // - Bila bubble r sudah terbaca penuh (hiddenPx < 14): slide berikutnya mulai di ekor bawah bubble r (bot[r] - 14),
-    //   sehingga hanya 14px ekor bawah bubble r yang tampak terpotong di atas ('atasnya terpotong') dan langsung masuk ke bubble baru r+1!
-    // - Khusus bubble foto tinggi (h > 135) yang sudah tampil > 56px di slide sebelumnya dan masih terpotong:
-    //   lanjutkan langsung dari garis potong foto (prevBot - 20) agar foto besar tidak diulang utuh dua kali!
     const computeNextSeamTop = (prevTop) => {
       const prevBot = prevTop + vpCssH;
       let r = R - 1;
@@ -949,9 +1070,13 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       scrollTops[0] = Math.max(0, Math.round((bots[R - 1] + bottomMarginTarget) - vpCssH));
     }
 
+    const streamTops = streamToRowIdx.map((ri) => tops[ri] || 0);
+    const streamBots = streamToRowIdx.map((ri) => bots[ri] || 0);
+
     return {
       vpCssH,
       rowCount: R,
+      streamCount: F,
       naturalTotalH: Math.round(naturalTotalH),
       calibratedTotalH: Math.round(bots[R - 1] + bottomMarginTarget),
       extraGapApplied: Number(extraGapApplied.toFixed(2)),
@@ -960,18 +1085,17 @@ async function injectUnifiedThreadAndPlanViewports(page, unifiedPayload) {
       tops,
       bots,
       heights,
+      streamTops,
+      streamBots,
       translatedCount,
       bubbleTimesPatched,
       avatarCirclesPatched,
     };
-  }, unifiedPayload);
+  }, { payload: unifiedPayload, lockedVpH: lockInfo.vpCssH });
 
   return plan;
 }
 
-/**
- * Geser viewport ke scrollTop target dan perbarui jam status bar atas secara instan tanpa me-mount ulang DOM.
- */
 async function positionUnifiedViewportForSlide(page, targetScrollTop, statusBarClock, isFinalSlide, contentBottomCss, vpCssH) {
   const posInfo = await page.evaluate((args) => {
     const scope = document.querySelector('.preview-render-scope');
@@ -1020,32 +1144,29 @@ async function positionUnifiedViewportForSlide(page, targetScrollTop, statusBarC
   return posInfo;
 }
 
-/**
- * Bangun ulang daftar slides tersinkronisasi 1:1 dengan K viewport hasil pemotongan Continuous-Scroll.
- */
 function buildReflowedScriptFromViewportPlan(script, unifiedPayload, plan) {
   const origSlides = (script && script.slides) || [];
   const K = plan.K;
   const vpCssH = plan.vpCssH;
-  const tops = plan.tops;
-  const bots = plan.bots;
+  const sTops = plan.streamTops || plan.tops;
+  const sBots = plan.streamBots || plan.bots;
   const scrollTops = plan.scrollTops;
   const streamMeta = unifiedPayload.streamMeta || [];
-  const R = Math.min(plan.rowCount, streamMeta.length);
+  const F = streamMeta.length;
 
   const sceneIndices = [];
-  for (let r = 0; r < R; r++) {
-    if (streamMeta[r] && streamMeta[r].isScene) {
-      sceneIndices.push(r);
+  for (let i = 0; i < F; i++) {
+    if (streamMeta[i] && streamMeta[i].isScene) {
+      sceneIndices.push(i);
     }
   }
 
   const assignedSlide = new Array(sceneIndices.length).fill(0);
   let minSlideAllowed = 0;
   for (let idx = 0; idx < sceneIndices.length; idx++) {
-    const r = sceneIndices[idx];
-    const rTop = tops[r];
-    const rBot = bots[r];
+    const fIdx = sceneIndices[idx];
+    const rTop = sTops[fIdx] || 0;
+    const rBot = sBots[fIdx] || (rTop + 48);
     let bestS = minSlideAllowed;
     let bestVis = -Infinity;
     for (let s = minSlideAllowed; s < K; s++) {
@@ -1107,13 +1228,13 @@ function buildReflowedScriptFromViewportPlan(script, unifiedPayload, plan) {
   for (let s = 0; s < K; s++) {
     const wTop = scrollTops[s];
     const wBot = wTop + vpCssH;
-    const msgsForSlide = buckets[s].map((rIdx) => streamMeta[rIdx].msg);
+    const msgsForSlide = buckets[s].map((fIdx) => streamMeta[fIdx].msg);
 
     let lastVisHhmm = null;
-    for (let r = 0; r < R; r++) {
-      const vis = Math.min(bots[r], wBot) - Math.max(tops[r], wTop);
-      if (vis >= 18 && streamMeta[r] && streamMeta[r].timestamp) {
-        lastVisHhmm = streamMeta[r].timestamp;
+    for (let i = 0; i < F; i++) {
+      const vis = Math.min(sBots[i] || 0, wBot) - Math.max(sTops[i] || 0, wTop);
+      if (vis >= 18 && streamMeta[i] && streamMeta[i].timestamp) {
+        lastVisHhmm = streamMeta[i].timestamp;
       }
     }
     for (const m of msgsForSlide) {
@@ -1294,40 +1415,13 @@ async function captureTheFakePngBuffer(page, tempDir, tag, wantedRatio, stateLat
   if (stateLatch && stateLatch.tryNativeExport) {
     stateLatch.tryNativeExport = false;
   }
-  const targetHandle = await page.evaluateHandle((ratio) => {
-    const scope = document.querySelector('.preview-render-scope');
-    if (!scope) return document.body;
-    const candidates = Array.from(scope.querySelectorAll('div')).filter((d) => {
-      const r = d.getBoundingClientRect();
-      return r.width >= 240 && r.height >= 300;
-    });
-    if (candidates.length > 0) {
-      candidates.sort((a, b) => {
-        const ra = a.getBoundingClientRect();
-        const rb = b.getBoundingClientRect();
-        const da = Math.abs((ra.height / ra.width) - ratio);
-        const db = Math.abs((rb.height / rb.width) - ratio);
-        if (Math.abs(da - db) > 0.06) return da - db;
-        return (rb.width * rb.height) - (ra.width * ra.height);
-      });
-      const best = candidates[0];
-      best.style.border = 'none';
-      best.style.outline = 'none';
-      best.style.boxShadow = 'none';
-      best.style.borderRadius = '0px';
-      for (const ch of Array.from(best.children)) {
-        const cs = window.getComputedStyle(ch);
-        if (parseFloat(cs.borderRightWidth || '0') > 0 || parseFloat(cs.borderLeftWidth || '0') > 0) {
-          ch.style.border = 'none';
-        }
-      }
-      return best;
-    }
-    return scope;
-  }, wantedRatio);
-  const el = targetHandle.asElement();
-  const buf = el ? await el.screenshot({ type: 'png' }) : await page.locator('.preview-render-scope').screenshot({ type: 'png' });
-  return { buffer: buf, captureMethod: 'preview-dom-element' };
+  const lockedEl = await page.$('[data-wacf-phone-frame="1"]');
+  if (lockedEl) {
+    const buf = await lockedEl.screenshot({ type: 'png' });
+    return { buffer: buf, captureMethod: 'locked-916-phone-frame' };
+  }
+  const buf = await page.locator('.preview-render-scope').screenshot({ type: 'png' });
+  return { buffer: buf, captureMethod: 'preview-render-scope' };
 }
 
 async function encodeWithMinBytes(rawPngOrCanvas, width, height, format) {
@@ -1526,7 +1620,7 @@ async function renderCarouselViaTheFake(script, images, options) {
         path: out916,
         bytes: dual.buf916.length,
         source_dimensions: `${dual.sourceWidth}x${dual.sourceHeight}`,
-        inject_method: 'zustand-unified-2pass-pager',
+        inject_method: 'zustand-locked916-2pass-pager',
         capture_method: cap.captureMethod,
         scroll_top_css: targetScroll,
         seam_overlap_css: seamOverlapPx,
@@ -1541,7 +1635,7 @@ async function renderCarouselViaTheFake(script, images, options) {
         bytes: dual.buf45.length,
         source_dimensions: `${dual.sourceWidth}x${dual.sourceHeight}`,
         mode_4_5: mode45,
-        inject_method: 'zustand-unified-2pass-pager',
+        inject_method: 'zustand-locked916-2pass-pager',
         capture_method: cap.captureMethod,
         scroll_top_css: targetScroll,
         seam_overlap_css: seamOverlapPx,
@@ -1574,7 +1668,7 @@ async function renderCarouselViaTheFake(script, images, options) {
 
   return {
     engine: 'thefake-playwright-web',
-    pager_version: 'v16.8.0-zero-repetition-seam-slicer',
+    pager_version: 'v16.8.3-locked916-zero-repetition-seam-slicer',
     mode_4_5: mode45,
     avatar_mode: avatars.mode,
     story_code: storyCode,
